@@ -103,7 +103,7 @@ export default {
           <div class="cab-r">
             <select class="entrada" data-receta style="flex:1">
               <option value="">Elige un producto…</option>
-              ${recetas.map(x => `<option value="${esc(x.id)}" ${x.id === it.recetaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}
+              ${recetas.filter(x => x.activa !== false || x.id === it.recetaId).map(x => `<option value="${esc(x.id)}" ${x.id === it.recetaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}
             </select>
             ${f.items.length > 1 ? `<button type="button" class="btn-quitar" data-quitar aria-label="Quitar">${icon('x', { size: 16 })}</button>` : ''}
           </div>

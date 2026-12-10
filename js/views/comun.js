@@ -1,7 +1,7 @@
 // Piezas compartidas entre vistas: cabeceras, tarjetas de pedido y su detalle.
 import { store } from '../core/store.js';
 import { dinero, esc, fechaAmigable, fechaLarga, hora12, relativo } from '../core/format.js';
-import { costoPedido, pagadoPedido, saldoPedido, momentoPedido, simularStock } from '../core/calc.js';
+import { costoPedido, pagadoPedido, saldoPedido, momentoPedido, simularStock, pedidosActivos } from '../core/calc.js';
 import * as acc from '../core/actions.js';
 import { icon, destello } from '../ui/icons.js';
 import { abrirSheet, anillo, colorNivel, confeti, confirmar, hacerDeslizable, toast, vibrar } from '../ui/ui.js';
@@ -36,8 +36,12 @@ export function activarVolver(el) {
   }));
 }
 
-const COLORES = ['#E5869F', '#9B7FD1', '#5FAE86', '#E09A35', '#5B8FD6', '#D9466A', '#4FB3B0', '#C27BC0'];
+// Sin verde ni rojo: esos colores significan "libre" y "falta" en las barras de insumos
+const COLORES = ['#E5869F', '#9B7FD1', '#E09A35', '#5B8FD6', '#4FB3B0', '#C27BC0', '#A47A62', '#F2A65A'];
 export function colorPedido(id) {
+  // Los pedidos por entregar llevan colores consecutivos para que nunca se repitan entre sí
+  const i = pedidosActivos(store.get('pedidos')).findIndex(p => p.id === id);
+  if (i >= 0) return COLORES[i % COLORES.length];
   let h = 0;
   for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return COLORES[h % COLORES.length];

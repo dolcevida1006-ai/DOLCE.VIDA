@@ -36,3 +36,4 @@ body.publico { background: var(--fondo); padding-bottom: 110px; }
 .pub-total { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: 900; margin: 12px 0 16px; }
 .pub-ok { text-align: center; padding: 30px 10px; }
 .pub-ok .icono { width: 74px; height: 74px; border-radius: 50%; background: var(--verde); color: #fff; display: grid; place-items: center; margin: 0 auto 14px; }
+.pub-anticipo { background: var(--rubor); border-radius: 14px; padding: 12px 14px; font-size: .88rem; line-height: 1.5; margin: -4px 0 16px; }

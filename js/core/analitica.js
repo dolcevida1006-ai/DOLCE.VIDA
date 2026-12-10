@@ -50,11 +50,11 @@ export function productosVendidos(state, { desde = '2000-01-01', hasta = '2999-1
       x.semanas.set(s, w);
     }
   }
-  // Referencia de "hoy" para medir ritmos: la última venta registrada
-  // (si dejaste de capturar unas semanas, no parece que dejaste de vender)
-  const ref = [...res.values()].reduce((m, x) => (x.ultimaVenta > m ? x.ultimaVenta : m), '');
+  // Semanas en que el negocio sí vendió algo (las más recientes primero).
+  // Los ritmos se miden sobre ellas: si hubo semanas sin capturar, no cuentan como "cero ventas".
+  const activas = [...new Set([...res.values()].flatMap(x => [...x.semanas.keys()]))].sort().reverse();
   for (const x of res.values()) {
-    x.ref = ref;
+    x.semanasNegocio = activas;
     const receta = recetas.get(x.recetaId);
     const pres = receta?.presentaciones?.find(pr => pr.id === x.presentacionId);
     x.receta = receta || null;
@@ -145,12 +145,14 @@ export function estimarElasticidad(producto) {
 }
 
 /** Unidades por semana en las últimas `semanas` semanas */
-export function demandaSemanal(producto, semanas = 12, hoy = producto.ref || hoyISO()) {
-  const desde = semanaDe(sumarDias(hoy, -7 * semanas));
+export function demandaSemanal(producto, semanas = 12) {
+  // Últimas N semanas con ventas del negocio (desde que existe este producto)
+  const primera = semanaDe(producto.primeraVenta);
+  const ventana = (producto.semanasNegocio || [...producto.semanas.keys()].sort().reverse()).filter(s => s >= primera).slice(0, semanas);
+  if (!ventana.length) return 0;
   let u = 0;
-  for (const [s, w] of producto.semanas) if (s >= desde) u += w.u;
-  const activas = Math.min(semanas, Math.max(1, Math.ceil(diasEntre(producto.primeraVenta, hoy) / 7)));
-  return u / activas;
+  for (const s of ventana) u += producto.semanas.get(s)?.u || 0;
+  return u / ventana.length;
 }
 
 /** p* que maximiza la ganancia. Si ε ≥ −1 el modelo no tiene máximo: subir precio siempre "conviene" */

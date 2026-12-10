@@ -28,14 +28,11 @@ export default {
     const hoyPedidos = activos.filter(p => p.fecha <= hoy).length;
 
     // Insumos con algo apartado o en riesgo
+    // Todos los insumos que usan tus pedidos (o que están bajo el mínimo)
     const criticos = [...sim.porInsumo.values()]
-      .filter(x => x.comprometido > 0 || (x.insumo.minimo > 0 && x.insumo.stock < x.insumo.minimo))
-      .map(x => {
-        const faltante = activos.reduce((acc, p) => acc + (sim.porPedido.get(p.id)?.faltantes.find(f => f.insumo.id === x.insumo.id)?.falta || 0), 0);
-        return { ...x, faltante };
-      })
-      .sort((a, b) => (b.faltante > 0) - (a.faltante > 0) || (a.disponible / (a.insumo.stock || 1)) - (b.disponible / (b.insumo.stock || 1)))
-      .slice(0, 6);
+      .filter(x => x.necesidad > 0 || (x.insumo.minimo > 0 && x.insumo.stock < x.insumo.minimo))
+      .sort((a, b) => (b.faltante > 1e-6) - (a.faltante > 1e-6) || b.segmentos.length - a.segmentos.length || (a.disponible / (a.insumo.stock || 1)) - (b.disponible / (b.insumo.stock || 1)));
+    const pedidosConInsumos = activos.filter(p => criticos.some(x => x.segmentos.some(sg => sg.pedidoId === p.id)));
 
     const negocio = esc(s.ajustes.negocio || 'Dolce.vida');
     const alertas = alertasPendientes();
@@ -97,27 +94,31 @@ export default {
       ${criticos.length ? `
         <div class="seccion"><h2>Insumos apartados</h2><a class="enlace" href="#/stock/super">${icon('carrito', { size: 15 })} Lista del súper</a></div>
         <div class="tarjeta">
-          ${criticos.map(x => {
-            const total = Math.max(x.insumo.stock || 0, x.comprometido + x.faltante, 0.0001);
-            return `<div style="margin-bottom:14px" class="tocable" data-ir="#/stock/${esc(x.insumo.id)}">
+          ${criticos.map((x, n) => {
+            const total = Math.max(x.insumo.stock || 0, x.necesidad, 0.0001);
+            const pct = (v) => (v / total) * 100;
+            return `<div style="margin-bottom:14px" class="tocable ${n >= 8 ? 'insumo-extra' : ''}" ${n >= 8 ? 'hidden' : ''} data-ir="#/stock/${esc(x.insumo.id)}">
               <div class="flex entre" style="font-size:.88rem;margin-bottom:6px">
                 <b>${esc(x.insumo.nombre)}</b>
                 <span class="${x.faltante > 0 ? 'perdida' : 'muted'}" style="font-weight:800;font-size:.8rem">${x.faltante > 0 ? `Faltan ${formatear(x.faltante, x.insumo.familia)}` : `Libre: ${formatear(x.disponible, x.insumo.familia)}`}</span>
               </div>
               <div class="barra-multi">
-                ${x.segmentos.map(sg => `<span style="width:${(sg.cantidad / total) * 100}%;background:${colorPedido(sg.pedidoId)}" title="${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
-                <span style="width:${(x.disponible / total) * 100}%;background:var(--verde);opacity:.55"></span>
-                ${x.faltante > 0 ? `<span style="width:${(x.faltante / total) * 100}%;background:repeating-linear-gradient(45deg,var(--rojo) 0 4px,var(--rojo-suave) 4px 8px)"></span>` : ''}
+                ${x.segmentos.filter(sg => sg.cantidad > 0).map(sg => `<span style="width:${pct(sg.cantidad)}%;background:${colorPedido(sg.pedidoId)}" title="${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
+                ${x.disponible > 0 ? `<span style="width:${pct(x.disponible)}%;background:var(--verde);opacity:.45"></span>` : ''}
+                ${x.segmentos.filter(sg => sg.falta > 1e-6).map(sg => `<span style="width:${pct(sg.falta)}%;background:repeating-linear-gradient(45deg,${colorPedido(sg.pedidoId)} 0 4px,#fff 4px 7px);box-shadow:inset 0 0 0 1.5px var(--rojo)" title="Falta para ${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
               </div>
             </div>`;
           }).join('')}
-          <div class="leyenda"><span><i style="background:var(--rosa)"></i>Apartado por pedido</span><span><i style="background:var(--verde);opacity:.55"></i>Libre</span><span><i style="background:var(--rojo)"></i>Falta</span></div>
+          ${criticos.length > 8 ? `<button class="btn btn-texto btn-bloque" data-mas-insumos>Ver los ${criticos.length} insumos</button>` : ''}
+          <div class="leyenda">${pedidosConInsumos.map(p => `<span><i style="background:${colorPedido(p.id)}"></i>${esc(p.cliente)}</span>`).join('')}
+            <span><i style="background:var(--verde);opacity:.45"></i>Libre</span><span><i style="background:repeating-linear-gradient(45deg,var(--tinta-3) 0 3px,#fff 3px 5px);box-shadow:inset 0 0 0 1.5px var(--rojo)"></i>Falta comprar</span></div>
         </div>` : ''}
 
       <button class="fab" data-ir="#/pedido/nuevo" aria-label="Nuevo pedido">${icon('plus', { size: 28, trazo: 2.4 })}</button>
     `;
     el.querySelector('[data-alerta]')?.addEventListener('click', (e) => abrirAlertaPrecio(e.currentTarget.dataset.alerta));
     el.querySelector('[data-solicitudes]')?.addEventListener('click', abrirSolicitudes);
+    el.querySelector('[data-mas-insumos]')?.addEventListener('click', (e) => { el.querySelectorAll('.insumo-extra').forEach(x => { x.hidden = false; }); e.currentTarget.remove(); });
     el.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.ir === '#/ajustes/revision') store.migradoAhora = false;
       ir(b.dataset.ir);

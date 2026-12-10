@@ -10,7 +10,7 @@ import { alergenosDe } from '../core/analitica.js';
 import * as acc from '../core/actions.js';
 import { icon } from '../ui/icons.js';
 import { abrirSheet, confirmar, copiarTexto, descargarArchivo, toast } from '../ui/ui.js';
-import { abrirWhatsApp, capturarHTML, pdfDeCanvas } from './cotizacion.js';
+import { abrirWhatsApp, capturarHTML, pdfDeCanvas, textoPedido } from './cotizacion.js';
 
 const DEGRADADOS = ['#F3A3BA,#D0688A', '#C9B3F0,#9B7FD1', '#FFC7A8,#E8907A', '#A8DCC2,#5FAE86', '#F6D28B,#E09A35', '#F7B6D2,#C77DB5'];
 
@@ -18,7 +18,7 @@ const DEGRADADOS = ['#F3A3BA,#D0688A', '#C9B3F0,#9B7FD1', '#FFC7A8,#E8907A', '#A
 export function productosCatalogo() {
   const insumos = mapa(store.get('insumos'));
   return store.get('recetas')
-    .filter(r => r.enCatalogo !== false && (r.presentaciones || []).some(p => p.precio > 0))
+    .filter(r => r.activa !== false && r.enCatalogo !== false && (r.presentaciones || []).some(p => p.precio > 0))
     .sort((a, b) => (b.foto ? 1 : 0) - (a.foto ? 1 : 0) || a.nombre.localeCompare(b.nombre))
     .map((r, i) => ({
       id: String(r.id), nombre: r.nombre.trim(), descripcion: r.descripcion || '', foto: r.foto || null, orden: i,
@@ -72,7 +72,7 @@ export function enlaceCatalogo() {
 async function publicar() {
   const productos = productosCatalogo();
   const a = store.ajustes;
-  const info = { id: '_info', negocio: a.negocio || 'Dolce.vida', telefono: a.telefonoNegocio || '', instagram: a.instagram || '', condiciones: a.condiciones || '', actualizado: Date.now() };
+  const info = { id: '_info', negocio: a.negocio || 'Dolce.vida', telefono: a.telefonoNegocio || '', instagram: a.instagram || '', condiciones: a.condiciones || '', anticipoPct: a.anticipoPct ?? 50, actualizado: Date.now() };
   await nube.reemplazarTodo({ catalogo: [info, ...productos] }, ['catalogo']);
   store.setAjustes({ catalogoPublicado: Date.now() });
 }
@@ -154,10 +154,10 @@ export function abrirSolicitudes() {
         <div class="mt">${(s.items || []).map(it => `<div class="flex entre" style="font-size:.9rem;padding:3px 0"><span>${it.cantidad} × ${esc(it.nombre)} <span class="tenue">· ${esc(it.presentacion)}</span></span><b>${dinero(it.cantidad * it.precio)}</b></div>`).join('')}</div>
         ${s.notas ? `<div class="aviso rosa mt" style="font-size:.85rem">${icon('pedidos')}<div>${esc(s.notas)}</div></div>` : ''}
         <div class="flex entre mt"><span class="tenue">Total</span><b style="font-size:1.1rem">${dinero(total)}</b></div>
-        <div class="rejilla mt" style="grid-template-columns:auto 1fr 1.4fr">
+        <div class="rejilla mt" style="grid-template-columns:auto 1fr">
           <button class="btn btn-texto" data-descartar="${esc(s.id)}" aria-label="Descartar">${icon('basura', { size: 18 })}</button>
-          <button class="btn btn-borde" data-wa="${esc(s.id)}" ${s.telefono ? '' : 'disabled'}>${icon('whatsapp', { size: 18 })}Escribir</button>
-          <button class="btn btn-primario" data-aceptar="${esc(s.id)}">${icon('check', { size: 18 })}Crear cotización</button></div>
+          <button class="btn btn-primario" data-aceptar="${esc(s.id)}">${icon('whatsapp', { size: 18 })}Aceptar y pedir anticipo</button></div>
+        <p class="tenue" style="font-size:.75rem;margin-top:6px">Se crea la cotización y se abre WhatsApp con el total, el anticipo y tus datos de pago. Cuando te pague, registra el anticipo en el pedido y confírmalo.</p>
       </div>`;
     }).join('');
     const buscar = (id) => lista.find(x => x.id === id);
@@ -171,12 +171,13 @@ export function abrirSolicitudes() {
       }).filter(Boolean);
       if (!items.length) { toast('Esos productos ya no existen en tus recetas', { tipo: 'error' }); return; }
       const p = acc.guardarPedido({ cliente: s.nombre, items, fecha: s.fecha || hoyISO(), hora: s.hora || '12:00', notas: s.notas || '', estado: 'Cotización' }, { telefono: s.telefono });
+      // WhatsApp se abre antes de esperar a la nube: iPhone bloquea ventanas que no salen directo del toque
+      if (s.telefono) abrirWhatsApp(s.telefono, textoPedido(p));
       await nube.borrar('solicitudes', s.id).catch(() => {});
       toast(`Cotización creada para ${s.nombre}`);
       sheet.cerrar();
       location.hash = `#/pedido/${encodeURIComponent(p.id)}`;
     });
-    sheet.cuerpo.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => { const s = buscar(b.dataset.wa); abrirWhatsApp(s.telefono, `¡Hola ${s.nombre}! 🎀 Recibimos tu pedido en Dolce.vida.`); });
     sheet.cuerpo.querySelectorAll('[data-descartar]').forEach(b => b.onclick = async () => {
       if (!(await confirmar({ titulo: 'Descartar solicitud', mensaje: 'Se borrará este pedido del catálogo.', ok: 'Descartar', peligro: true }))) return;
       await nube.borrar('solicitudes', b.dataset.descartar).catch(() => toast('No se pudo borrar. Revisa tu conexión.', { tipo: 'error' }));

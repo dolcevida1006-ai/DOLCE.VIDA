@@ -1,7 +1,7 @@
 // Service worker de Dolce.vida
 // Estrategia: "red primero" para archivos propios (siempre la versión más nueva
 // si hay internet) y caché como respaldo para abrir sin conexión.
-const CACHE = 'dolcevida-v2.2.0';
+const CACHE = 'dolcevida-v2.2.1';
 const BASE = [
   './', 'index.html', 'css/app.css', 'manifest.json',
   'img/logo-600.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png',

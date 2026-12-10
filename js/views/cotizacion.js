@@ -30,8 +30,19 @@ export function textoPedido(p, { tipo = 'cotizacion' } = {}) {
     pagado > 0 ? `Anticipo recibido: ${dinero(pagado)}\nResta: ${dinero(saldoPedido(p))}` : '',
     `📅 Entrega: ${fechaLarga(p.fecha)}${p.hora ? `, ${hora12(p.hora)}` : ''}`,
     p.notas ? `📝 ${p.notas}` : '',
+    pagado <= 0 && tipo === 'cotizacion' ? textoAnticipo(p.total) : '',
     '', '¡Gracias por tu preferencia! ✨',
   ].filter(x => x !== '').join('\n').replace(/\n\n\n+/g, '\n\n');
+}
+
+/** "Para apartar tu fecha: anticipo de $X" + datos de pago (si están en Ajustes) */
+export function textoAnticipo(total) {
+  const a = store.ajustes;
+  const pct = a.anticipoPct ?? 50;
+  if (!(pct > 0) || !(total > 0)) return '';
+  const monto = Math.ceil((total * pct) / 100 / 10) * 10;
+  return [`\n💳 Para apartar tu fecha: anticipo de *${dinero(Math.min(monto, total))}* (${pct}%)`,
+    a.datosPago ? a.datosPago : '', 'Mándame tu comprobante por aquí y tu pedido queda confirmado.'].filter(Boolean).join('\n');
 }
 
 export function abrirWhatsApp(telefono, texto) {

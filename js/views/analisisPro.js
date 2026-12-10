@@ -17,7 +17,7 @@ const ui = { precioKey: null, delta: 0, elasticidad: {}, segmento: null, resalta
 // =====================================================================
 // PRODUCTOS: matriz + ganancia por hora
 // =====================================================================
-function svgMatriz(m) {
+function svgMatriz(m, numero) {
   const W = 340, H = 270, pl = 34, pr = 12, pt = 12, pb = 30;
   const maxV = Math.max(...m.lista.map(p => p.veces), 1) * 1.1;
   const minM = Math.min(0, ...m.lista.map(p => p.margenPct));
@@ -26,23 +26,20 @@ function svgMatriz(m) {
   const Y = (v) => pt + (1 - (v - minM) / (maxM - minM)) * (H - pt - pb);
   const x0 = X(m.umbralPop * m.totalV), y0 = Y(m.umbralMargen);
   const maxVentas = Math.max(...m.lista.map(p => p.ventas), 1);
-  // Etiquetas: a la derecha del punto, o a la izquierda si no cabe; se omiten si chocan
-  const cajas = [];
-  const etiquetas = new Map();
-  for (const p of [...m.lista].sort((a, b) => b.ventas - a.ventas).slice(0, 5)) {
-    const r = 5 + Math.sqrt(p.ventas / maxVentas) * 10;
-    const x = X(p.veces), y = Y(p.margenPct);
-    const texto = p.nombre.split(' ').slice(0, 2).join(' ');
-    const w = texto.length * 5.2;
-    for (const lado of [1, -1]) {
-      const x1 = lado > 0 ? x + r + 3 : x - r - 3 - w;
-      const caja = { x1, x2: x1 + w, y1: y - 6, y2: y + 6 };
-      if (x1 < pl || caja.x2 > W - 2) continue;
-      if (cajas.some(c => !(caja.x2 < c.x1 || caja.x1 > c.x2 || caja.y2 < c.y1 || caja.y1 > c.y2))) continue;
-      cajas.push(caja);
-      etiquetas.set(p.key, `<text x="${x1}" y="${y + 3}" class="punto-txt">${esc(texto)}</text>`);
-      break;
+  // Separa un poco las burbujas que se enciman para que todos los números se lean
+  const pos = new Map(m.lista.map(p => [p.key, { r: 8 + Math.sqrt(p.ventas / maxVentas) * 8, x: X(p.veces), y: Y(p.margenPct) }]));
+  const ps = [...pos.values()];
+  for (let it = 0; it < 60; it++) {
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+      const a = ps[i], c = ps[j];
+      let dx = c.x - a.x, dy = c.y - a.y;
+      const d = Math.hypot(dx, dy) || 0.01, min = (a.r + c.r) * 0.82;
+      if (d >= min) continue;
+      if (d < 0.02) { dx = 1; dy = 0.3; }
+      const k = (min - d) / 2 / (Math.hypot(dx, dy));
+      a.x -= dx * k; a.y -= dy * k; c.x += dx * k; c.y += dy * k;
     }
+    for (const q of ps) { q.x = Math.min(W - pr - q.r, Math.max(pl + q.r, q.x)); q.y = Math.min(H - pb - q.r, Math.max(pt + q.r, q.y)); }
   }
   const rotulo = (x, y, t, anchor) => `<text x="${x}" y="${y}" text-anchor="${anchor}" class="zona-txt">${t}</text>`;
   const zona = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}" fill="${c}" opacity=".09"/>`;
@@ -55,12 +52,12 @@ function svgMatriz(m) {
     ${rotulo(W - pr - 4, H - pb - 5, 'Populares, poco margen', 'end')}${rotulo(pl + 4, H - pb - 5, 'Para replantear', 'start')}
     ${[0, 25, 50, 75, 100].filter(v => v >= minM).map(v => `<text x="${pl - 5}" y="${Y(v) + 3}" text-anchor="end" class="eje-txt">${v}%</text>`).join('')}
     <text x="${(pl + W - pr) / 2}" y="${H - 8}" text-anchor="middle" class="eje-txt">veces que te lo piden →</text>
-    ${m.lista.map(p => {
-      const r = 5 + Math.sqrt(p.ventas / maxVentas) * 10;
-      const x = X(p.veces), y = Y(p.margenPct);
-      return `<g class="punto ${ui.resaltado === p.key ? 'resaltado' : ''}" data-punto="${esc(p.key)}"><circle cx="${x}" cy="${y}" r="${r}" fill="${COLOR[p.cuadrante]}"/></g>`;
+    ${[...m.lista].sort((a, b) => b.ventas - a.ventas).map(p => {
+      // Las grandes primero, para que las chicas queden encima y se vean
+      const { r, x, y } = pos.get(p.key);
+      return `<g class="punto ${ui.resaltado === p.key ? 'resaltado' : ''}" data-punto="${esc(p.key)}"><circle cx="${x}" cy="${y}" r="${r}" fill="${COLOR[p.cuadrante]}"/>
+        <text x="${x}" y="${y + 3.5}" text-anchor="middle" class="punto-num">${numero.get(p.key)}</text></g>`;
     }).join('')}
-    ${[...etiquetas.values()].join('')}
   </svg>`;
 }
 
@@ -73,17 +70,19 @@ export function tabProductos(el) {
   const conTiempo = porHora.filter(p => p.porHora != null);
   const sinTiempo = [...new Map(porHora.filter(p => p.porHora == null && p.receta).map(p => [p.receta.id, p.receta])).values()];
   const maxHora = Math.max(...conTiempo.map(p => p.porHora), 1);
+  // Mismo número en la gráfica y en las listas
+  const numero = new Map(Object.keys(A.CUADRANTES).flatMap(k => m.lista.filter(p => p.cuadrante === k).sort((a, b) => b.ventas - a.ventas)).map((p, i) => [p.key, i + 1]));
 
   el.innerHTML = `
     <p class="intro-analisis">Cada producto se ubica según <b>cuántas veces te lo piden</b> y <b>qué porcentaje de su precio es ganancia</b>. Las líneas marcan tu promedio (${pctTxt(m.umbralMargen)} de margen).</p>
-    <div class="tarjeta grafica-svg">${svgMatriz(m)}</div>
+    <div class="tarjeta grafica-svg">${svgMatriz(m, numero)}<p class="tenue centro" style="font-size:.75rem;margin-top:4px">El número de cada círculo es el producto en las listas de abajo. El tamaño, cuánto has vendido.</p></div>
     ${Object.entries(A.CUADRANTES).map(([k, c]) => {
       const xs = m.lista.filter(p => p.cuadrante === k).sort((a, b) => b.ventas - a.ventas);
       if (!xs.length) return '';
       return `<div class="cuadrante" style="--c:${COLOR[k]}">
         <div class="cuadrante-cab"><span class="punto-color"></span><h3>${c.nombre}</h3><span class="contador">${xs.length}</span></div>
         <p class="muted">${c.accion}</p>
-        ${xs.map(p => `<div class="renglon tocable" data-prod="${esc(p.key)}"><div class="renglon-txt"><b>${nombreProd(p)}</b>
+        ${xs.map(p => `<div class="renglon tocable" data-prod="${esc(p.key)}"><span class="num-prod">${numero.get(p.key)}</span><div class="renglon-txt"><b>${nombreProd(p)}</b>${p.receta?.activa === false ? ' <span class="etiqueta gris">Pausado</span>' : ''}
           <small>${p.veces} ${p.veces === 1 ? 'vez' : 'veces'} · ${dinero(p.ventas)} vendidos</small></div>
           <div class="renglon-val">${pctTxt(p.margenPct)}<small>${dinero(p.margen)} c/u</small></div></div>`).join('')}
       </div>`;
@@ -112,6 +111,16 @@ export function tabProductos(el) {
 // =====================================================================
 // PRECIOS: elasticidad, precio óptimo y simulador
 // =====================================================================
+// Marcas "bonitas" del eje: 0, 50, 100… en vez de 0, 3.5, 7
+function marcas(min, max) {
+  const crudo = (max - min) / 4 || 1;
+  const pot = 10 ** Math.floor(Math.log10(crudo));
+  const paso = [1, 2, 2.5, 5, 10].map(k => k * pot).find(x => x >= crudo);
+  const out = [];
+  for (let v = Math.ceil(min / paso) * paso; v <= max + 1e-9; v += paso) out.push(Math.round(v * 100) / 100);
+  return out;
+}
+
 function svgCurva(curva, base, optimoDelta) {
   const W = 340, H = 200, pl = 44, pr = 12, pt = 14, pb = 28;
   const xs = curva.map(c => c.precio), ys = curva.map(c => c.ganancia);
@@ -125,7 +134,7 @@ function svgCurva(curva, base, optimoDelta) {
   const opt = optimoDelta != null ? A.simularPrecio(base, optimoDelta) : null;
   return `<svg viewBox="0 0 ${W} ${H}" class="svg-graf" role="img" aria-label="Ganancia por semana según el precio">
     <defs><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--rosa)" stop-opacity=".35"/><stop offset="1" stop-color="var(--rosa)" stop-opacity="0"/></linearGradient></defs>
-    ${[0, .5, 1].map(f => { const v = minY + (maxY - minY) * f; return `<line x1="${pl}" y1="${Y(v)}" x2="${W - pr}" y2="${Y(v)}" class="eje-guia"/><text x="${pl - 6}" y="${Y(v) + 3}" text-anchor="end" class="eje-txt">${dineroCorto(v)}</text>`; }).join('')}
+    ${marcas(minY, maxY).map(v => `<line x1="${pl}" y1="${Y(v)}" x2="${W - pr}" y2="${Y(v)}" class="eje-guia"/><text x="${pl - 6}" y="${Y(v) + 3}" text-anchor="end" class="eje-txt">${dineroCorto(v)}</text>`).join('')}
     <path d="${area}" fill="url(#gArea)"/><path d="${d}" fill="none" stroke="var(--rosa-fuerte)" stroke-width="2.5" stroke-linecap="round"/>
     <line x1="${X(base.precio)}" y1="${pt}" x2="${X(base.precio)}" y2="${H - pb}" class="eje-guia" stroke-dasharray="3 3"/>
     <text x="${X(base.precio)}" y="${H - 10}" text-anchor="middle" class="eje-txt">hoy ${dinero(base.precio)}</text>
@@ -135,7 +144,7 @@ function svgCurva(curva, base, optimoDelta) {
 }
 
 export function tabPrecios(el) {
-  const prods = A.productosVendidos(store.state).filter(p => p.precio > 0 && p.costo > 0 && p.veces > 0).sort((a, b) => b.ventas - a.ventas);
+  const prods = A.productosVendidos(store.state).filter(p => p.receta?.activa !== false && p.precio > 0 && p.costo > 0 && p.veces > 0).sort((a, b) => b.ventas - a.ventas);
   if (!prods.length) { el.innerHTML = `<div class="tarjeta">${vacio({ icono: 'dinero', titulo: 'Sin datos de precios', texto: 'Necesitas ventas entregadas con costo calculado.' })}</div>`; return; }
   if (!prods.some(p => p.key === ui.precioKey)) { ui.precioKey = prods[0].key; ui.delta = 0; }
   const p = prods.find(x => x.key === ui.precioKey);
@@ -145,7 +154,11 @@ export function tabPrecios(el) {
   const base = { precio: p.precio, costo: p.costo, demanda, e };
   const pOpt = A.precioOptimo(p.costo, e);
   const optDelta = pOpt ? pOpt / p.precio - 1 : null;
-  const desde = Math.min(-0.3, (optDelta ?? 0) - 0.1), hasta = Math.min(2, Math.max(0.5, (optDelta ?? 0) + 0.15));
+  // El simulador y la gráfica cubren el mismo rango (y siempre incluyen el óptimo)
+  const sMin = Math.max(-80, Math.min(-30, Math.floor(((optDelta ?? 0) * 100 - 10) / 5) * 5));
+  const sMax = Math.min(150, Math.max(60, Math.ceil(((optDelta ?? 0) * 100 + 15) / 5) * 5));
+  ui.delta = Math.min(sMax / 100, Math.max(sMin / 100, ui.delta));
+  const desde = sMin / 100, hasta = sMax / 100;
   const curva = A.curvaGanancia(base, desde, hasta, 41);
   const sim = A.simularPrecio(base, ui.delta);
   const hoyG = A.simularPrecio(base, 0);
@@ -155,9 +168,9 @@ export function tabPrecios(el) {
     <p class="intro-analisis">Si subes el precio ganas más por pieza pero vendes menos. Aquí encuentras el punto donde la ganancia total es la más alta.</p>
     <div class="campo"><label>Producto</label><select data-prod-sel>${prods.map(x => `<option value="${esc(x.key)}" ${x.key === p.key ? 'selected' : ''}>${esc(x.nombre)}${x.presentacion ? ` · ${esc(x.presentacion)}` : ''}</option>`).join('')}</select></div>
 
-    <div class="kpis" style="margin:0 -20px;padding:4px 20px 10px">
+    <div class="kpis" style="margin:0 -18px;padding:4px 18px 10px">
       <div class="kpi"><div class="kpi-lbl">Precio hoy</div><div class="kpi-val">${dinero(p.precio)}</div><div class="kpi-sub">cuesta ${dinero(p.costo)}</div></div>
-      <div class="kpi"><div class="kpi-lbl">Vendes</div><div class="kpi-val">${demanda < 1 ? demanda.toFixed(1) : Math.round(demanda * 10) / 10}</div><div class="kpi-sub">por semana (12 sem)</div></div>
+      <div class="kpi"><div class="kpi-lbl">Vendes</div><div class="kpi-val">${demanda < 1 ? demanda.toFixed(1) : Math.round(demanda * 10) / 10}</div><div class="kpi-sub">por semana, en promedio</div></div>
       <div class="kpi"><div class="kpi-lbl">Ganas</div><div class="kpi-val">${dinero(hoyG.ganancia)}</div><div class="kpi-sub">por semana</div></div>
     </div>
 
@@ -175,7 +188,7 @@ export function tabPrecios(el) {
     <div class="seccion"><h2>Simulador</h2></div>
     <div class="tarjeta">
       <div class="flex entre"><b>Si lo vendes a <span data-s-precio>${dinero(sim.precio)}</span></b><span class="etiqueta" data-s-pct>${ui.delta > 0 ? '+' : ''}${Math.round(ui.delta * 100)}%</span></div>
-      <input type="range" min="-30" max="60" step="5" value="${Math.round(ui.delta * 100)}" data-delta class="rango mt">
+      <input type="range" min="${sMin}" max="${sMax}" step="5" value="${Math.round(ui.delta * 100)}" data-delta class="rango mt">
       <div class="sim-filas">
         <div><small>Venderías</small><b data-s-u></b></div>
         <div><small>Ganarías</small><b data-s-g></b></div>
@@ -214,6 +227,7 @@ export function tabPrecios(el) {
     pct.className = `etiqueta ${ui.delta > 0 ? 'verde' : ui.delta < 0 ? 'rojo' : ''}`;
     el.querySelector('[data-s-u]').textContent = `${x.unidades < 10 ? x.unidades.toFixed(1) : Math.round(x.unidades)} /sem`;
     el.querySelector('[data-s-g]').textContent = `${dinero(x.ganancia)} /sem`;
+    el.querySelector('.grafica-svg').innerHTML = svgCurva(curva, base, optDelta);
     const sd = el.querySelector('[data-s-d]');
     sd.textContent = `${d >= 0 ? '+' : ''}${dinero(d)}`; sd.className = d >= 0 ? 'ganancia' : 'perdida';
   };
@@ -230,7 +244,7 @@ export function tabPrecios(el) {
 // =====================================================================
 export function tabProduccion(el) {
   const a = store.ajustes;
-  const prods = A.productosVendidos(store.state);
+  const prods = A.productosVendidos(store.state).filter(p => p.receta?.activa !== false);
   const r = A.planOptimo(prods, { horasTrabajo: a.horasTrabajo ?? 20, horasHorno: a.horasHorno ?? 12, presupuesto: a.presupuestoSemana || 0 });
   const recurso = { trabajo: 'hora de tu trabajo', horno: 'hora de horno', presupuesto: 'peso de presupuesto' };
   const sombraTxt = r?.sombra ? Object.entries(r.sombra).map(([k, v]) => {
@@ -253,7 +267,7 @@ export function tabProduccion(el) {
       : r.vacio ? `<div class="aviso mt">${icon('reloj')}<div><b>Agrega el tiempo de tus recetas</b>Para calcular el plan necesito saber cuántos minutos te toma cada una. Edita tus recetas y llena “Tu tiempo de trabajo”.</div></div>`
       : `
       <div class="seccion"><h2>Tu semana ideal</h2></div>
-      <div class="kpis" style="margin:0 -20px;padding:4px 20px 10px">
+      <div class="kpis" style="margin:0 -18px;padding:4px 18px 10px">
         <div class="kpi destacado"><div class="kpi-lbl">Ganancia</div><div class="kpi-val">${dinero(r.gananciaEntera)}</div><div class="kpi-sub">por semana</div></div>
         <div class="kpi"><div class="kpi-lbl">Trabajo</div><div class="kpi-val">${Math.round(r.minutosUsados / 6) / 10} h</div><div class="kpi-sub">de ${r.horasTrabajo} disponibles</div></div>
       </div>
@@ -327,7 +341,7 @@ export function tabGastos(el) {
 
   el.innerHTML = `
     <p class="intro-analisis">Gas, luz, utensilios… Con tus gastos sé tu <b>ganancia real</b> y cuánto necesitas vender al mes para no perder.</p>
-    <div class="kpis" style="margin:0 -20px;padding:4px 20px 10px">
+    <div class="kpis" style="margin:0 -18px;padding:4px 18px 10px">
       <div class="kpi destacado"><div class="kpi-lbl">Ganancia real del mes</div><div class="kpi-val">${dinero(real)}</div><div class="kpi-sub">ya restando ${dinero(gastosMes)} de gastos</div></div>
       <div class="kpi"><div class="kpi-lbl">Gastos fijos</div><div class="kpi-val">${dinero(eq.fijos)}</div><div class="kpi-sub">al mes</div></div>
     </div>

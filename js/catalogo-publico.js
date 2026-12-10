@@ -28,8 +28,8 @@ async function cargar() {
   if (demo) {
     // Vista previa con los datos guardados en este dispositivo
     const s = JSON.parse(localStorage.getItem('dolcevida_v2') || '{}');
-    info = { negocio: s.ajustes?.negocio, telefono: s.ajustes?.telefonoNegocio };
-    productos = (s.recetas || []).filter(r => r.enCatalogo !== false && (r.presentaciones || []).some(p => p.precio > 0))
+    info = { negocio: s.ajustes?.negocio, telefono: s.ajustes?.telefonoNegocio, anticipoPct: s.ajustes?.anticipoPct ?? 50 };
+    productos = (s.recetas || []).filter(r => r.activa !== false && r.enCatalogo !== false && (r.presentaciones || []).some(p => p.precio > 0))
       .map((r, i) => ({ id: String(r.id), nombre: r.nombre.trim(), descripcion: r.descripcion || '', foto: r.foto, orden: (r.foto ? 0 : 100) + i, alergenos: [], presentaciones: r.presentaciones.filter(p => p.precio > 0) }));
     return;
   }
@@ -100,6 +100,7 @@ function abrirPedido() {
       <h2>Tu pedido</h2>
       ${ls.map(x => `<div class="pub-linea"><span>${x.cantidad} × ${esc(x.nombre)} <span class="tenue">· ${esc(x.presentacion)}</span></span><b>${dinero(x.cantidad * x.precio)}</b></div>`).join('')}
       <div class="pub-total"><span>Total</span><span>${dinero(total)}</span></div>
+      ${info.anticipoPct > 0 ? `<p class="pub-anticipo">Para apartar tu fecha se pide un anticipo del ${info.anticipoPct}% (${dinero(Math.ceil(total * info.anticipoPct / 100 / 10) * 10)}). Te mandamos los datos para pagarlo por WhatsApp.</p>` : ''}
       <form data-form>
         <div class="campo"><label for="p-nombre">Tu nombre</label><input id="p-nombre" required maxlength="80" autocomplete="name"></div>
         <div class="campo"><label for="p-tel">Tu WhatsApp</label><input id="p-tel" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="10 dígitos"></div>
@@ -130,7 +131,7 @@ function abrirPedido() {
       await fs.setDoc(ref, { id: ref.id, ...d, items: ls, creado: Date.now() });
       carrito.clear(); pintarCarrito(); pintarMenu();
       q('.pub-hoja').innerHTML = `<div class="pub-ok"><div class="icono"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-        <h2>¡Pedido enviado!</h2><p class="muted">Te escribiremos por WhatsApp para confirmar la fecha y el anticipo.</p>
+        <h2>¡Pedido enviado!</h2><p class="muted">Te escribiremos por WhatsApp con los datos para el anticipo. Tu pedido queda apartado cuando lo recibamos.</p>
         <button class="btn btn-borde mt" data-cerrar>Volver al menú</button></div>`;
       q('[data-cerrar]').onclick = cerrarHoja;
     } catch (err) {

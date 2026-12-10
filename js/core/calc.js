@@ -112,7 +112,7 @@ export function simularStock(state) {
   const insumosMap = mapa(state.insumos);
   const recetasMap = mapa(state.recetas);
   const disponible = new Map(state.insumos.map(i => [i.id, Math.max(0, Number(i.stock) || 0)]));
-  const porInsumo = new Map(state.insumos.map(i => [i.id, { insumo: i, comprometido: 0, segmentos: [] }]));
+  const porInsumo = new Map(state.insumos.map(i => [i.id, { insumo: i, comprometido: 0, necesidad: 0, faltante: 0, segmentos: [] }]));
   const porPedido = new Map();
 
   for (const p of pedidosActivos(state.pedidos)) {
@@ -130,7 +130,10 @@ export function simularStock(state) {
       disponible.set(insumoId, hay - asignado);
       const info = porInsumo.get(insumoId);
       info.comprometido += asignado;
-      if (asignado > 0) info.segmentos.push({ pedidoId: p.id, cantidad: asignado });
+      info.necesidad += necesidad;
+      info.faltante += necesidad - asignado;
+      // Cada pedido deja su parte: lo que sí alcanza (cantidad) y lo que falta comprar (falta)
+      info.segmentos.push({ pedidoId: p.id, cantidad: asignado, falta: Math.max(0, necesidad - asignado) });
       suma += asignado / necesidad; n++;
       if (asignado < necesidad - 1e-6) faltantes.push({ insumo: ins, falta: necesidad - asignado });
     }

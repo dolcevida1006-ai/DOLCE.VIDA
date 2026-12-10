@@ -13,7 +13,7 @@ import { abrirDetalleInsumo } from './stock.js';
 import { abrirDetalleReceta } from './recetas.js';
 import { aplicarTema } from '../tema.js';
 
-const VERSION_APP = '2.2.0';
+const VERSION_APP = '2.2.1';
 
 function abrirEditorPlantilla() {
   const t = { id: nuevoId('t'), nombre: '', imagen: null, acento: '#C9577A', saludo: '', oscuro: false };
@@ -125,6 +125,10 @@ export default {
           <div class="campo"><label>Instagram</label><input data-insta value="${esc(a.instagram || '')}" placeholder="@dolce.vida"></div>
         </div>
         <div class="campo"><label>Condiciones en la cotización</label><textarea data-cond>${esc(a.condiciones || CONDICIONES_DEFAULT)}</textarea></div>
+        <div class="campo"><label>Anticipo para apartar la fecha (%)</label>
+          <input type="number" inputmode="numeric" min="0" max="100" step="5" data-antpct value="${a.anticipoPct ?? 50}"></div>
+        <div class="campo"><label>Cómo te pagan</label><textarea data-pago placeholder="Transferencia BBVA&#10;CLABE 0123 4567 8901 2345 67&#10;A nombre de Ilse …&#10;o link de Mercado Pago">${esc(a.datosPago || '')}</textarea>
+          <span class="ayuda">Se manda por WhatsApp cuando confirmas un pedido o una cotización. No aparece en el catálogo público.</span></div>
       </div>
 
       ${seccionPlantillas(a)}
@@ -171,6 +175,8 @@ export default {
     q('[data-negocio]').addEventListener('change', (e) => { store.setAjustes({ negocio: e.target.value.trim() || 'Dolce.vida' }); toast('Guardado'); });
     q('[data-telneg]').addEventListener('change', (e) => { store.setAjustes({ telefonoNegocio: e.target.value.trim() }); toast('Guardado'); });
     q('[data-insta]').addEventListener('change', (e) => { store.setAjustes({ instagram: e.target.value.trim() }); toast('Guardado'); });
+    q('[data-antpct]').addEventListener('change', (e) => { store.setAjustes({ anticipoPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }); toast('Guardado'); });
+    q('[data-pago]').addEventListener('change', (e) => { store.setAjustes({ datosPago: e.target.value.trim() }); toast('Guardado'); });
     q('[data-cond]').addEventListener('change', (e) => { store.setAjustes({ condiciones: e.target.value.trim() }); toast('Guardado'); });
     el.querySelectorAll('[data-pdef]').forEach(b => b.onclick = (e) => {
       const quitar = e.target.closest('[data-quitar]');

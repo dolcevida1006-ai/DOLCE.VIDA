@@ -701,7 +701,7 @@ button.paso { background: none; }
 @keyframes latido { 50% { transform: scale(1.02); } }
 
 /* ---------- Análisis avanzado ---------- */
-.tabs-analisis { display: flex; gap: 4px; overflow-x: auto; margin: -4px -20px 16px; padding: 0 20px 2px; scrollbar-width: none; border-bottom: 1px solid var(--linea); }
+.tabs-analisis { display: flex; gap: 4px; overflow-x: auto; margin: -4px -18px 16px; padding: 0 18px 2px; scrollbar-width: none; border-bottom: 1px solid var(--linea); }
 .tabs-analisis::-webkit-scrollbar { display: none; }
 .tabs-analisis a { flex: none; padding: 10px 12px 12px; font-weight: 800; font-size: .9rem; color: var(--tinta-3); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; }
 .tabs-analisis a.activo { color: var(--tinta); border-bottom-color: var(--rosa-fuerte); }
@@ -742,3 +742,14 @@ button.paso { background: none; }
 .etiqueta-prev { display: flex; justify-content: center; overflow: hidden; border-radius: 14px; background: var(--fondo-2); padding: 14px 0; margin-top: 12px; }
 .stepper-chico button { width: 32px; height: 34px; }
 .stepper-chico .num { min-width: 26px; text-align: center; font-weight: 800; }
+.svg-graf .punto-num { fill: #fff; font: 900 9.5px var(--f-texto); pointer-events: none; }
+.num-prod { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--c); color: #fff; font-weight: 900; font-size: .75rem; display: grid; place-items: center; margin-right: 10px; }
+/* Productos pausados */
+.pausadas summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: var(--tinta-2); padding: 8px 2px; }
+.pausadas summary::-webkit-details-marker { display: none; }
+.receta-tarjeta.pausada { opacity: .6; filter: grayscale(.6); }
+.barra-multi span { min-width: 4px; }
+.aviso > div { min-width: 0; }
+.aviso .chips { flex-wrap: wrap; overflow: visible; margin: 8px 0 0; padding: 0; }
+.cuadrante .renglon-txt b { white-space: normal; }
+.top-barra > span { min-width: 0; }

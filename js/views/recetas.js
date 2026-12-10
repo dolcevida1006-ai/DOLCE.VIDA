@@ -79,12 +79,14 @@ export function abrirDetalleReceta(id) {
         <p class="tenue" style="font-size:.78rem">La barra muestra qué ingrediente pesa más en el costo.</p>
       </div>
 
+      ${r.activa === false ? `<div class="aviso mt2">${icon('pausa')}<div><b>Producto pausado</b>No aparece al crear pedidos, en el catálogo ni en los cálculos de precio y producción. Tu historial se conserva.</div></div>` : ''}
       <button class="btn btn-primario btn-bloque mt2" data-cocinar>${icon('batidor', { size: 18 })}Cocinar paso a paso</button>
       <div class="rejilla mt" style="grid-template-columns:1fr 1fr 1fr">
         <button class="btn btn-borde" data-editar>${icon('editar', { size: 18 })}Editar</button>
         <button class="btn btn-borde" data-duplicar>${icon('duplicar', { size: 18 })}Copiar</button>
         <button class="btn btn-borde" data-borrar style="color:var(--rojo)">${icon('basura', { size: 18 })}</button>
-      </div>`;
+      </div>
+      <button class="btn ${r.activa === false ? 'btn-suave' : 'btn-texto'} btn-bloque mt" data-activa>${icon(r.activa === false ? 'play' : 'pausa', { size: 18 })}${r.activa === false ? 'Volver a vender este producto' : 'Pausar producto (ya no lo vendo)'}</button>`;
     const c = sheet.cuerpo;
     c.querySelector('[data-foto-rapida]').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -94,6 +96,11 @@ export function abrirDetalleReceta(id) {
       } catch { toast('No se pudo leer esa imagen. Prueba con otra.', { tipo: 'error' }); }
     };
     c.querySelectorAll('[data-escala]').forEach(b => b.onclick = () => { escala = Number(b.dataset.escala); vibrar(4); pintar(); });
+    c.querySelector('[data-activa]').onclick = () => {
+      const activa = r.activa === false;
+      acc.guardarReceta({ ...r, activa });
+      toast(activa ? `${r.nombre} está de vuelta` : `${r.nombre} pausado`, { accion: { label: 'Deshacer', fn: () => acc.guardarReceta({ ...store.byId('recetas', r.id), activa: !activa }) } });
+    };
     c.querySelector('[data-cocinar]').onclick = () => { sheet.cerrar(); ir(`#/cocina/${encodeURIComponent(r.id)}?x=${escala}`); };
     c.querySelector('[data-editar]').onclick = () => { sheet.cerrar(); ir(`#/receta/${encodeURIComponent(r.id)}`); };
     c.querySelector('[data-duplicar]').onclick = () => { const n = acc.duplicarReceta(r.id); sheet.cerrar(); toast('Receta copiada'); ir(`#/receta/${encodeURIComponent(n.id)}`); };
@@ -117,9 +124,11 @@ export default {
     if (params[0] && store.byId('recetas', params[0])) { reemplazarRuta('#/recetas'); setTimeout(() => abrirDetalleReceta(params[0]), 60); }
     const insumosMap = mapa(store.get('insumos'));
     const q = normalizarTexto(ui.busqueda);
-    const recetas = [...store.get('recetas')].filter(r => !q || normalizarTexto(r.nombre).includes(q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const todas = [...store.get('recetas')].filter(r => !q || normalizarTexto(r.nombre).includes(q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const recetas = todas.filter(r => r.activa !== false);
+    const pausadas = todas.filter(r => r.activa === false);
     el.innerHTML = `
-      ${cabecera({ eyebrow: `${store.get('recetas').length} productos`, titulo: 'Recetario', acciones: `<button class="btn btn-suave btn-chico" data-catalogo>${icon('tienda', { size: 17 })}Catálogo</button>` })}
+      ${cabecera({ eyebrow: `${store.get('recetas').filter(r => r.activa !== false).length} a la venta`, titulo: 'Recetario', acciones: `<button class="btn btn-suave btn-chico" data-catalogo>${icon('tienda', { size: 17 })}Catálogo</button>` })}
       <div class="buscador">${icon('buscar', { size: 18 })}<input class="entrada" type="search" placeholder="Buscar receta" value="${esc(ui.busqueda)}" data-buscar></div>
       ${recetas.length ? `<div class="rejilla escalonar">
         ${recetas.map((r, i) => {
@@ -134,9 +143,12 @@ export default {
               <p>Rinde ${r.rinde} · ${dinero(cpp)} c/pz</p></div>
           </article>`;
         }).join('')}
-      </div>` : vacio({ icono: 'recetas', titulo: q ? 'Sin resultados' : 'Tu recetario está vacío', texto: 'Crea tu primera receta con el botón +.' })}
+      </div>` : pausadas.length ? '' : vacio({ icono: 'recetas', titulo: q ? 'Sin resultados' : 'Tu recetario está vacío', texto: 'Crea tu primera receta con el botón +.' })}
+      ${pausadas.length ? `<details class="pausadas mt2" ${ui.verPausadas ? 'open' : ''}><summary>${icon('pausa', { size: 17 })}Pausados (${pausadas.length})</summary>
+        <div class="rejilla mt">${pausadas.map(r => `<article class="tarjeta tocable receta-tarjeta pausada" data-receta="${esc(r.id)}">${portada(r)}<div class="receta-info"><h3>${esc(r.nombre)}</h3><p>Pausado</p></div></article>`).join('')}</div></details>` : ''}
       <button class="fab" data-nueva aria-label="Nueva receta">${icon('plus', { size: 28, trazo: 2.4 })}</button>`;
     el.querySelectorAll('[data-receta]').forEach(c => c.onclick = () => abrirDetalleReceta(c.dataset.receta));
+    el.querySelector('details.pausadas')?.addEventListener('toggle', (e) => { ui.verPausadas = e.currentTarget.open; });
     el.querySelector('[data-nueva]').onclick = () => ir('#/receta/nueva');
     el.querySelector('[data-catalogo]').onclick = abrirCatalogo;
     const buscar = el.querySelector('[data-buscar]');
