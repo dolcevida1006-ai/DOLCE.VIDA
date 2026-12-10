@@ -1,14 +1,13 @@
 rules_version = '2';
 // Reglas de seguridad de Dolce.vida
 // Solo los correos de la lista pueden leer o escribir los datos del negocio.
-// Cambia los correos por los tuyos antes de publicarlas.
+// Para dar acceso a alguien más, agrega su correo a la lista y vuelve a publicarlas en Firebase.
 service cloud.firestore {
   match /databases/{database}/documents {
     function permitido() {
       return request.auth != null
         && request.auth.token.email in [
-          'CORREO_DE_ILSE@ejemplo.com',
-          'OTRO_CORREO@ejemplo.com'
+          'dolce.vida.1006@gmail.com'
         ];
     }
 
