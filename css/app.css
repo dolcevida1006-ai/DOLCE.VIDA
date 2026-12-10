@@ -672,3 +672,73 @@ button.paso { background: none; }
 /* ---------- Fotos de recetas ---------- */
 .foto-rapida { position: absolute; right: 16px; bottom: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--vidrio); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); font: 800 .8rem var(--f-texto); color: var(--tinta); cursor: pointer; }
 .foto-rapida input { display: none; }
+.paso-num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--rosa-suave); color: var(--rosa-fuerte); font: 900 .85rem var(--f-texto); display: grid; place-items: center; margin-top: 8px; }
+.paso-editable textarea { min-height: 64px; resize: vertical; }
+.chip[disabled] { opacity: 1; cursor: default; }
+
+/* ---------- Modo cocina ---------- */
+.cocina-cab { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.cocina-cab h1 { font-family: var(--f-titulo); font-size: 1.9rem; line-height: 1.05; }
+.cocina-cab p { color: var(--tinta-2); font-size: .85rem; display: flex; align-items: center; gap: 4px; }
+.cocina-ings summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; padding: 2px 0 8px; }
+.cocina-ings summary::-webkit-details-marker { display: none; }
+.cocina-paso { margin-top: 16px; padding: 22px 20px; border-radius: var(--radio); background: var(--tarjeta); box-shadow: var(--sombra-1); }
+.cocina-progreso { display: flex; gap: 4px; margin-bottom: 12px; }
+.cocina-progreso i { flex: 1; height: 5px; border-radius: 9px; background: var(--linea); transition: background .3s; }
+.cocina-progreso i.ok { background: var(--verde); }
+.cocina-progreso i.ahora { background: var(--rosa-fuerte); }
+.cocina-texto { font-family: var(--f-titulo); font-size: 1.75rem; line-height: 1.3; margin: 10px 0 18px; text-wrap: pretty; }
+.cocina-nav { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 14px; }
+.timers { display: grid; gap: 8px; margin-bottom: 12px; }
+.timers:empty { display: none; }
+.timer { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(90deg, var(--rosa-suave) var(--p), var(--tarjeta) var(--p)); box-shadow: var(--sombra-1); }
+.timer-txt { flex: 1; display: flex; flex-direction: column; }
+.timer-txt small { color: var(--tinta-2); font-weight: 700; font-size: .75rem; }
+.timer-txt b { font-size: 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.timer.listo { background: var(--verde); color: #fff; animation: latido 1s ease-in-out infinite; }
+.timer.listo small { color: #fff; }
+@keyframes latido { 50% { transform: scale(1.02); } }
+
+/* ---------- Análisis avanzado ---------- */
+.tabs-analisis { display: flex; gap: 4px; overflow-x: auto; margin: -4px -20px 16px; padding: 0 20px 2px; scrollbar-width: none; border-bottom: 1px solid var(--linea); }
+.tabs-analisis::-webkit-scrollbar { display: none; }
+.tabs-analisis a { flex: none; padding: 10px 12px 12px; font-weight: 800; font-size: .9rem; color: var(--tinta-3); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; }
+.tabs-analisis a.activo { color: var(--tinta); border-bottom-color: var(--rosa-fuerte); }
+.intro-analisis { font-size: .9rem; color: var(--tinta-2); line-height: 1.55; margin-bottom: 14px; max-width: 60ch; }
+.grafica-svg { padding: 10px 8px 6px; }
+.svg-graf { width: 100%; height: auto; display: block; overflow: visible; }
+.svg-graf .eje { stroke: var(--tinta-3); stroke-width: 1; }
+.svg-graf .eje-guia { stroke: var(--linea); stroke-width: 1; }
+.svg-graf .eje-txt { fill: var(--tinta-3); font: 700 9px var(--f-texto); }
+.svg-graf .punto circle { stroke: var(--tarjeta); stroke-width: 2; opacity: .9; cursor: pointer; transition: r .2s; }
+.svg-graf .punto.resaltado circle { stroke: var(--tinta); stroke-width: 2.5; }
+.svg-graf .punto-txt { fill: var(--tinta); font: 800 9px var(--f-texto); pointer-events: none; paint-order: stroke; stroke: var(--tarjeta); stroke-width: 3px; }
+.cuadrante { margin-top: 18px; padding: 14px 16px 6px; border-radius: var(--radio); background: var(--tarjeta); box-shadow: var(--sombra-1); border-left: 5px solid var(--c); }
+.cuadrante-cab { display: flex; align-items: center; gap: 8px; }
+.cuadrante-cab h3 { font-family: var(--f-titulo); font-size: 1.35rem; flex: 1; }
+.cuadrante > p { font-size: .84rem; margin: 4px 0 4px; }
+.punto-color { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.renglon.resaltado { background: var(--rosa-suave); border-radius: 12px; }
+.resultado-optimo { display: flex; gap: 12px; align-items: flex-start; color: var(--verde); }
+.resultado-optimo div { display: flex; flex-direction: column; color: var(--tinta); }
+.resultado-optimo small { color: var(--tinta-2); font-weight: 700; }
+.resultado-optimo b { font-family: var(--f-titulo); font-size: 2rem; line-height: 1.1; }
+.resultado-optimo span { font-size: .84rem; }
+.rango { width: 100%; accent-color: var(--rosa-fuerte); height: 32px; }
+.sim-filas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.sim-filas div { display: flex; flex-direction: column; padding: 10px; border-radius: 12px; background: var(--fondo-2); }
+.sim-filas small { color: var(--tinta-2); font-size: .72rem; font-weight: 700; }
+.sim-filas b { font-size: .95rem; }
+.matematicas summary { cursor: pointer; }
+.matematicas p { font-size: .88rem; line-height: 1.65; margin-top: 10px; }
+.formula { font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif; font-style: italic; background: var(--fondo-2); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+.formula.grande { font-size: 1.25rem; padding: 6px 14px; }
+.plan-cant { font-weight: 900; color: var(--rosa-fuerte); background: var(--rosa-suave); }
+.lista-sombra { padding-left: 18px; font-size: .88rem; line-height: 1.6; }
+.lista-sombra li + li { margin-top: 6px; }
+.svg-graf .zona-txt { fill: var(--tinta-3); font: italic 600 10px var(--f-titulo); opacity: .9; }
+/* Etiquetas */
+.etiqueta-prev { display: flex; justify-content: center; overflow: hidden; border-radius: 14px; background: var(--fondo-2); padding: 14px 0; margin-top: 12px; }
+.stepper-chico button { width: 32px; height: 34px; }
+.stepper-chico .num { min-width: 26px; text-align: center; font-weight: 800; }

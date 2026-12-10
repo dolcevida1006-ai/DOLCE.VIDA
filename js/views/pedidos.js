@@ -2,7 +2,8 @@ import { store } from '../core/store.js';
 import { dinero, esc, fechaAmigable, hoyISO, isoLocal, fechaLocal, MESES, normalizarTexto } from '../core/format.js';
 import { pedidosActivos, simularStock, costoPedido } from '../core/calc.js';
 import { icon } from '../ui/icons.js';
-import { activarSegmentado, segmentado, vacio, vibrar } from '../ui/ui.js';
+import { activarSegmentado, segmentado, toast, vacio, vibrar } from '../ui/ui.js';
+import { abrirEnCalendario, calendario } from '../core/ics.js';
 import { cabecera, tarjetaPedido, activarTarjetasPedido, colorPedido, ir } from './comun.js';
 
 // Estado de la vista que sobrevive a los re-render
@@ -100,7 +101,7 @@ export default {
     const nCot = s.pedidos.filter(p => p.estado === 'Cotización').length;
     const contenido = { proximos: vistaProximos, calendario: vistaCalendario, cotizaciones: vistaCotizaciones, historial: vistaHistorial }[ui.tab](s, sim);
     el.innerHTML = `
-      ${cabecera({ eyebrow: 'Agenda', titulo: 'Pedidos' })}
+      ${cabecera({ eyebrow: 'Agenda', titulo: 'Pedidos', acciones: `<button class="btn-icono" data-ics aria-label="Agregar entregas al Calendario del iPhone">${icon('campana')}</button>` })}
       ${segmentado('tab', [
         { valor: 'proximos', label: 'Próximos' },
         { valor: 'calendario', label: 'Calendario' },
@@ -120,6 +121,12 @@ export default {
       const b = el.querySelector('[data-buscar]'); b.focus(); b.setSelectionRange(pos, pos);
     });
     el.querySelector('[data-nuevo]').onclick = () => ir(ui.tab === 'calendario' ? `#/pedido/nuevo?fecha=${ui.dia}` : '#/pedido/nuevo');
+    el.querySelector('[data-ics]').onclick = () => {
+      const proximos = s.pedidos.filter(p => ['Pendiente', 'Preparado'].includes(p.estado) && p.fecha >= hoyISO());
+      if (!proximos.length) { toast('No tienes entregas próximas'); return; }
+      abrirEnCalendario(calendario(proximos, store.ajustes.negocio), 'entregas_dolcevida.ics');
+      toast(`${proximos.length} entrega${proximos.length === 1 ? '' : 's'} para tu Calendario: te avisará un día antes y 2 horas antes`, { duracion: 5000 });
+    };
     el.querySelector('[data-nuevo-dia]')?.addEventListener('click', () => ir(`#/pedido/nuevo?fecha=${ui.dia}`));
     el.querySelectorAll('[data-mes]').forEach(b => b.onclick = () => {
       const [y, m] = ui.mes.split('-').map(Number);

@@ -41,3 +41,10 @@ Inicia sesión con el correo del paso 2. Si la nube está vacía, la app sube au
 todo lo que ya tenías en el teléfono. A partir de ahí, cada cambio se guarda solo.
 
 > Consejo: antes de activar la nube, descarga un respaldo en **Ajustes → Respaldo**.
+
+## 6. Catálogo para clientes (opcional)
+Con la nube activa, en **Recetas → Catálogo** pulsa *Publicar catálogo* y comparte el enlace.
+Tus clientes ven fotos y precios, arman su pedido y te llega a la app como solicitud
+(en Inicio aparece un aviso verde). Las reglas de `firestore.rules` ya permiten que
+cualquiera **vea** el catálogo y **envíe** una solicitud, pero solo tú puedes leerlas o borrarlas.
+Los precios siempre se toman de tus recetas, no de lo que mande el cliente.

@@ -1,6 +1,7 @@
 import { store } from '../core/store.js';
 import { dinero, esc, nuevoId, normalizarTexto } from '../core/format.js';
 import { costoReceta, costoExtras, mapa, margenDe, precioSugerido } from '../core/calc.js';
+import { alergenosDe } from '../core/analitica.js';
 import { aBase, desdeBase, etiqueta, unidadesDe } from '../core/units.js';
 import * as acc from '../core/actions.js';
 import { icon } from '../ui/icons.js';
@@ -23,6 +24,8 @@ export default {
     // En pantalla trabajamos con la cantidad en la unidad que eligió el usuario
     r.ingredientes = r.ingredientes.map(i => ({ ...i, valor: num(desdeBase(i.cantidad, i.unidad || 'g')) }));
     if (!r.ingredientes.length) r.ingredientes.push({ insumoId: '', cantidad: 0, unidad: 'g', valor: '' });
+    r.pasos = (r.pasos || []).map(p => ({ ...p }));
+    const ALERGENOS_OPC = ['Gluten', 'Leche', 'Huevo', 'Frutos secos', 'Cacahuate', 'Soya'];
 
     el.innerHTML = `
       ${cabeceraVolver(previo ? 'Editar receta' : 'Nueva receta')}
@@ -52,7 +55,35 @@ export default {
       <div data-pres></div>
       <button type="button" class="btn btn-suave btn-bloque" data-mas-pres>${icon('plus', { size: 18 })}Presentación</button>
 
-      <div class="campo mt2"><label>Notas de la receta</label><textarea data-notas placeholder="Temperatura, tiempo de horneado, tips…">${esc(r.notas || '')}</textarea></div>
+      <div class="seccion"><h2>Preparación</h2></div>
+      <div class="tarjeta">
+        <div class="fila">
+          <div class="campo"><label>Tu tiempo de trabajo (min)</label><input type="number" inputmode="numeric" min="0" data-mtrab value="${esc(r.minutosTrabajo || '')}" placeholder="Ej. 90"></div>
+          <div class="campo"><label>Tiempo de horno (min)</label><input type="number" inputmode="numeric" min="0" data-mhorno value="${esc(r.minutosHorno || '')}" placeholder="Ej. 35"></div>
+        </div>
+        <div class="campo" style="margin:0"><label>Temperatura del horno (°C)</label><input type="number" inputmode="numeric" min="0" data-temp value="${esc(r.temperatura || '')}" placeholder="Ej. 180"></div>
+        <p class="tenue" style="font-size:.78rem;margin-top:8px">Cuenta solo el tiempo que tú trabajas, para toda la receta. Con esto Análisis calcula cuánto ganas por hora.</p>
+      </div>
+      <div class="seccion"><h2>Pasos</h2></div>
+      <div data-pasos></div>
+      <button type="button" class="btn btn-suave btn-bloque" data-mas-paso>${icon('plus', { size: 18 })}Paso</button>
+
+      <div class="seccion"><h2>Etiqueta y catálogo</h2></div>
+      <div class="tarjeta">
+        <div class="fila">
+          <div class="campo"><label>Dura (días)</label><input type="number" inputmode="numeric" min="0" data-vida value="${esc(r.vidaUtil || '')}" placeholder="Ej. 3"></div>
+          <div class="campo"><label>Conservar</label><select data-conserva>
+            ${[['refrigerar', 'En refrigeración'], ['ambiente', 'A temperatura ambiente'], ['congelar', 'En congelación']].map(([v, t]) => `<option value="${v}" ${(r.conservacion || 'refrigerar') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        </div>
+        <label class="muted" style="font-size:.8rem;font-weight:800">Contiene</label>
+        <div class="chips" style="margin:6px 0 4px" data-alergenos></div>
+        <p class="tenue" style="font-size:.76rem;margin-bottom:12px">Los marcados en automático salen de los ingredientes. Toca otros si los lleva.</p>
+        <div class="campo"><label>Descripción para clientes</label><textarea data-desc placeholder="Ej. Bizcocho húmedo de vainilla con betún de queso crema">${esc(r.descripcion || '')}</textarea></div>
+        <div class="flex entre"><span><b>Mostrar en el catálogo</b><br><small class="muted">Tus clientes lo verán con foto y precio</small></span>
+          <label class="interruptor"><input type="checkbox" data-catalogo ${r.enCatalogo !== false ? 'checked' : ''}><span></span></label></div>
+      </div>
+
+      <div class="campo mt2"><label>Notas de la receta</label><textarea data-notas placeholder="Tips, variantes, proveedores…">${esc(r.notas || '')}</textarea></div>
 
       <div class="total-barra">
         <div class="t"><small>Costo de la receta</small><b data-total>$0</b></div>
@@ -240,13 +271,68 @@ export default {
         notas: $('[data-notas]').value.trim(),
         presentaciones,
         ingredientes: rec.ingredientes.filter(i => i.cantidad > 0),
+        ...this._extra(),
         revisar: [],
       });
       toast(previo ? 'Receta actualizada' : '¡Receta guardada! 📖');
       ir(`#/recetas/${encodeURIComponent(guardada.id)}`);
     };
 
+    const cPasos = $('[data-pasos]');
+    const pintarPasos = () => {
+      cPasos.innerHTML = r.pasos.length ? r.pasos.map((p, i) => `
+        <div class="renglon-editable paso-editable" data-paso="${i}">
+          <div class="cab-r"><span class="paso-num">${i + 1}</span>
+            <textarea class="entrada" data-ptexto rows="2" placeholder="Ej. Batir mantequilla con azúcar hasta que esponje" style="flex:1">${esc(p.texto)}</textarea>
+            <button type="button" class="btn-quitar" data-pborrar aria-label="Quitar paso">${icon('x', { size: 16 })}</button></div>
+          <div class="flex" style="gap:8px;margin-top:8px;padding-left:38px">${icon('reloj', { size: 16 })}
+            <input class="entrada" type="number" inputmode="numeric" min="0" data-pmin value="${esc(p.minutos || '')}" placeholder="min" style="width:90px;height:38px">
+            <small class="tenue">temporizador (opcional)</small>
+            ${i > 0 ? `<button type="button" class="btn btn-texto btn-chico" data-psubir style="margin-left:auto">Subir</button>` : ''}</div>
+        </div>`).join('') : '<p class="tenue" style="font-size:.85rem;margin-bottom:10px">Escribe los pasos para seguirlos en el modo cocina, con temporizador.</p>';
+    };
+    cPasos.addEventListener('input', (e) => {
+      const row = e.target.closest('[data-paso]'); if (!row) return;
+      const p = r.pasos[Number(row.dataset.paso)];
+      if (e.target.matches('[data-ptexto]')) p.texto = e.target.value;
+      if (e.target.matches('[data-pmin]')) p.minutos = parseFloat(e.target.value) || 0;
+    });
+    cPasos.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-paso]'); if (!row) return;
+      const i = Number(row.dataset.paso);
+      if (e.target.closest('[data-pborrar]')) { r.pasos.splice(i, 1); pintarPasos(); }
+      if (e.target.closest('[data-psubir]')) { [r.pasos[i - 1], r.pasos[i]] = [r.pasos[i], r.pasos[i - 1]]; pintarPasos(); }
+    });
+    $('[data-mas-paso]').onclick = () => { r.pasos.push({ texto: '', minutos: 0 }); pintarPasos(); cPasos.lastElementChild?.querySelector('textarea')?.focus(); };
+
+    let extras = new Set(r.alergenosExtra || []);
+    const pintarAlergenos = () => {
+      const auto = alergenosDe({ ...recetaActual(), alergenosExtra: [] }, mapa(store.get('insumos')));
+      $('[data-alergenos]').innerHTML = ALERGENOS_OPC.map(a => {
+        const esAuto = auto.includes(a);
+        return `<button type="button" class="chip ${esAuto || extras.has(a) ? 'activo' : ''}" data-alerg="${a}" ${esAuto ? 'disabled title="Detectado en los ingredientes"' : ''}>${esAuto ? icon('check', { size: 13 }) : ''}${a}</button>`;
+      }).join('');
+    };
+    $('[data-alergenos]').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-alerg]'); if (!b || b.disabled) return;
+      const a = b.dataset.alerg; extras.has(a) ? extras.delete(a) : extras.add(a); pintarAlergenos();
+    });
+    cIngs.addEventListener('change', () => setTimeout(pintarAlergenos));
+
     pintarIngs();
     pintarPres();
+    pintarPasos();
+    pintarAlergenos();
+    this._extra = () => ({
+      minutosTrabajo: Number($('[data-mtrab]').value) || 0,
+      minutosHorno: Number($('[data-mhorno]').value) || 0,
+      temperatura: Number($('[data-temp]').value) || 0,
+      vidaUtil: Number($('[data-vida]').value) || 0,
+      conservacion: $('[data-conserva]').value,
+      descripcion: $('[data-desc]').value.trim(),
+      enCatalogo: $('[data-catalogo]').checked,
+      alergenosExtra: [...extras],
+      pasos: r.pasos.filter(p => String(p.texto).trim()).map(p => ({ texto: String(p.texto).trim(), minutos: Number(p.minutos) || 0 })),
+    });
   },
 };

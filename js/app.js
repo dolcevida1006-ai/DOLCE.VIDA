@@ -19,8 +19,9 @@ import recetaForm from './views/recetaForm.js';
 import analisis from './views/analisis.js';
 import clientes from './views/clientes.js';
 import ajustes from './views/ajustes.js';
+import cocina from './views/cocina.js';
 
-const VISTAS = { inicio, pedidos, pedido: pedidoForm, stock, recetas, receta: recetaForm, analisis, clientes, ajustes };
+const VISTAS = { inicio, pedidos, pedido: pedidoForm, stock, recetas, receta: recetaForm, analisis, clientes, ajustes, cocina };
 
 const NAV = [
   ['inicio', 'Inicio', 'home'],
@@ -61,6 +62,8 @@ function actualizarNav(vista) {
   if (pendientes && !insignia) nav.querySelector('[data-nav="pedidos"]').insertAdjacentHTML('beforeend', `<span class="insignia">${pendientes}</span>`);
   else if (insignia) { if (pendientes) insignia.textContent = pendientes; else insignia.remove(); }
   requestAnimationFrame(moverBurbuja);
+  // Número en el ícono de la app (iPhone con la app instalada, iOS 16.4+)
+  try { pendientes ? navigator.setAppBadge?.(pendientes) : navigator.clearAppBadge?.(); } catch { /* no soportado */ }
 }
 
 function render({ animar = true } = {}) {

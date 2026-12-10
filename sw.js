@@ -1,7 +1,7 @@
 // Service worker de Dolce.vida
 // Estrategia: "red primero" para archivos propios (siempre la versión más nueva
 // si hay internet) y caché como respaldo para abrir sin conexión.
-const CACHE = 'dolcevida-v2.1.0';
+const CACHE = 'dolcevida-v2.2.0';
 const BASE = [
   './', 'index.html', 'css/app.css', 'manifest.json',
   'img/logo-600.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png',
@@ -11,6 +11,8 @@ const BASE = [
   'js/views/comun.js', 'js/views/sync.js', 'js/views/inicio.js', 'js/views/pedidos.js', 'js/views/pedidoForm.js', 'js/views/stock.js',
   'js/views/recetas.js', 'js/views/recetaForm.js', 'js/views/analisis.js', 'js/views/clientes.js', 'js/views/ajustes.js',
   'js/views/login.js', 'js/views/cotizacion.js',
+  'js/core/analitica.js', 'js/core/ics.js', 'js/views/analisisPro.js', 'js/views/cocina.js', 'js/views/etiquetas.js',
+  'js/views/alertas.js', 'js/views/catalogo.js', 'catalogo.html', 'css/catalogo.css', 'js/catalogo-publico.js',
 ];
 
 self.addEventListener('install', (e) => {

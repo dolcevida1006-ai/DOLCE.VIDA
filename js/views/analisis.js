@@ -5,6 +5,12 @@ import { formatear } from '../core/units.js';
 import { icon } from '../ui/icons.js';
 import { animarContadores, barra, cargarScript, descargarArchivo, vacio, vibrar } from '../ui/ui.js';
 import { cabecera } from './comun.js';
+import { tabProductos, tabPrecios, tabProduccion, tabGastos, tabClientes } from './analisisPro.js';
+import { gastosEnRango } from '../core/analitica.js';
+
+const TABS = [['resumen', 'Resumen'], ['productos', 'Productos'], ['precios', 'Precios'], ['produccion', 'Producción'], ['gastos', 'Gastos'], ['clientes', 'Clientes']];
+const PRO = { productos: tabProductos, precios: tabPrecios, produccion: tabProduccion, gastos: tabGastos, clientes: tabClientes };
+const barraTabs = (actual) => `<nav class="tabs-analisis" aria-label="Secciones de análisis">${TABS.map(([v, t]) => `<a href="#/analisis/${v}" class="${v === actual ? 'activo' : ''}" ${v === actual ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 
 const CHART = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
 const ui = { periodo: 'mes', desde: '', hasta: '' };
@@ -64,7 +70,14 @@ async function pintarGrafica(canvas, series) {
 export default {
   nav: 'analisis',
   live: true,
-  render(el) {
+  render(el, params = []) {
+    const tab = PRO[params[0]] ? params[0] : 'resumen';
+    if (tab !== 'resumen') {
+      el.innerHTML = `${cabecera({ eyebrow: 'Tu negocio en números', titulo: 'Análisis' })}${barraTabs(tab)}<div data-pro></div>`;
+      PRO[tab](el.querySelector('[data-pro]'));
+      requestAnimationFrame(() => el.querySelector('.tabs-analisis a.activo')?.scrollIntoView({ inline: 'center', block: 'nearest' }));
+      return;
+    }
     const s = store.state;
     const [desde, hasta] = rango();
     const entregados = s.pedidos.filter(p => p.estado === 'Entregado' && p.fecha >= desde && p.fecha <= hasta);
@@ -73,6 +86,7 @@ export default {
     const ganancia = ventas - costo;
     const margen = ventas > 0 ? (ganancia / ventas) * 100 : 0;
     const ticket = entregados.length ? ventas / entregados.length : 0;
+    const gastos = (s.gastos || []).length ? gastosEnRango(s.gastos, desde < '2000-01-02' ? (entregados.map(p => p.fecha).sort()[0] || hasta) : desde, hasta) : null;
 
     // Serie: por día si el rango es corto, si no por mes
     const dias = Math.round((fechaLocal(hasta) - fechaLocal(desde)) / 864e5) + 1;
@@ -123,6 +137,7 @@ export default {
     const periodos = [['mes', 'Este mes'], ['pasado', 'Mes pasado'], ['3m', '3 meses'], ['anio', 'Este año'], ['todo', 'Todo'], ['rango', 'Fechas…']];
     el.innerHTML = `
       ${cabecera({ eyebrow: 'Tu negocio en números', titulo: 'Análisis', acciones: `<button class="btn-icono" data-csv aria-label="Exportar">${icon('descargar')}</button>` })}
+      ${barraTabs('resumen')}
       <div class="chips mb">${periodos.map(([v, t]) => `<button class="chip ${ui.periodo === v ? 'activo' : ''}" data-periodo="${v}">${t}</button>`).join('')}</div>
       ${ui.periodo === 'rango' ? `<div class="fila mb"><div class="campo" style="margin:0"><label>Desde</label><input type="date" data-desde value="${desde}"></div>
         <div class="campo" style="margin:0"><label>Hasta</label><input type="date" data-hasta value="${hasta}"></div></div>` : ''}
@@ -132,7 +147,9 @@ export default {
           <div class="kpi-val" data-contar="${ventas}" data-formato="dinero">$0</div><div class="kpi-sub">${entregados.length} pedidos</div></div>
         <div class="kpi" style="--i:1"><div class="kpi-lbl">Ganancia</div><div class="kpi-val ${ganancia >= 0 ? 'ganancia' : 'perdida'}" data-contar="${ganancia}" data-formato="dinero">$0</div>
           <div class="kpi-sub">margen ${Math.round(margen)}%</div></div>
-        <div class="kpi" style="--i:2"><div class="kpi-lbl">Costo</div><div class="kpi-val" data-contar="${costo}" data-formato="dinero">$0</div><div class="kpi-sub">ingredientes y empaque</div></div>
+        ${gastos != null
+          ? `<div class="kpi" style="--i:2"><div class="kpi-lbl">Ganancia real</div><div class="kpi-val ${ganancia - gastos >= 0 ? '' : 'perdida'}" data-contar="${ganancia - gastos}" data-formato="dinero">$0</div><div class="kpi-sub">tras ${dineroCorto(gastos)} de gastos</div></div>`
+          : `<div class="kpi" style="--i:2"><div class="kpi-lbl">Costo</div><div class="kpi-val" data-contar="${costo}" data-formato="dinero">$0</div><div class="kpi-sub">ingredientes y empaque</div></div>`}
         <div class="kpi" style="--i:3"><div class="kpi-lbl">Ticket promedio</div><div class="kpi-val" data-contar="${ticket}" data-formato="dinero">$0</div><div class="kpi-sub">por pedido</div></div>
       </div>
 

@@ -6,6 +6,8 @@ import { icon } from '../ui/icons.js';
 import { animarContadores, vacio } from '../ui/ui.js';
 import { cabecera, tarjetaPedido, activarTarjetasPedido, colorPedido, ir } from './comun.js';
 import { estadoSync } from './sync.js';
+import { alertasPendientes, abrirAlertaPrecio } from './alertas.js';
+import { abrirSolicitudes } from './catalogo.js';
 
 export default {
   nav: 'inicio',
@@ -36,6 +38,8 @@ export default {
       .slice(0, 6);
 
     const negocio = esc(s.ajustes.negocio || 'Dolce.vida');
+    const alertas = alertasPendientes();
+    const solicitudes = store.solicitudes || [];
 
     el.innerHTML = `
       ${cabecera({
@@ -52,6 +56,9 @@ export default {
       ${store.migradoAhora ? `<div class="aviso rosa mb">${icon('brillo')}<div><b>¡Tu app se actualizó!</b>Convertí tus datos al nuevo sistema de unidades. Revisa los puntos marcados.
         <button class="btn btn-suave btn-chico" data-ir="#/ajustes/revision">Revisar ahora</button></div></div>`
         : problemas.length ? `<button class="aviso mb" style="width:100%;text-align:left" data-ir="#/ajustes/revision">${icon('revisar')}<div><b>${problemas.length} cosa${problemas.length > 1 ? 's' : ''} por revisar en tus datos</b>Precios faltantes, cantidades raras o productos con pérdida.</div>${icon('derecha', { size: 18 })}</button>` : ''}
+
+      ${solicitudes.length ? `<button class="aviso verde mb" style="width:100%;text-align:left" data-solicitudes>${icon('regalo')}<div><b>${solicitudes.length} pedido${solicitudes.length > 1 ? 's' : ''} nuevo${solicitudes.length > 1 ? 's' : ''} desde tu catálogo</b>${esc(solicitudes.slice(0, 3).map(x => x.nombre).join(', '))}</div>${icon('derecha', { size: 18 })}</button>` : ''}
+      ${alertas.length ? `<button class="aviso rojo mb" style="width:100%;text-align:left" data-alerta="${esc(alertas[0].insumo.id)}">${icon('alerta')}<div><b>${esc(alertas[0].insumo.nombre)} subió ${Math.round(alertas[0].subida * 100)}%</b>Afecta a ${alertas[0].afectados.length} producto${alertas[0].afectados.length > 1 ? 's' : ''}${alertas.length > 1 ? ` · y ${alertas.length - 1} insumo${alertas.length > 2 ? 's' : ''} más` : ''}. Toca para ajustar precios.</div>${icon('derecha', { size: 18 })}</button>` : ''}
 
       <div class="kpis escalonar">
         <div class="kpi destacado" style="--i:0"><span class="kpi-deco">${icon('brillo', { size: 70, trazo: 1.2 })}</span>
@@ -109,6 +116,8 @@ export default {
 
       <button class="fab" data-ir="#/pedido/nuevo" aria-label="Nuevo pedido">${icon('plus', { size: 28, trazo: 2.4 })}</button>
     `;
+    el.querySelector('[data-alerta]')?.addEventListener('click', (e) => abrirAlertaPrecio(e.currentTarget.dataset.alerta));
+    el.querySelector('[data-solicitudes]')?.addEventListener('click', abrirSolicitudes);
     el.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.ir === '#/ajustes/revision') store.migradoAhora = false;
       ir(b.dataset.ir);

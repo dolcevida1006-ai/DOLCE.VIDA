@@ -251,21 +251,37 @@ async function esperarImagenes(el) {
   await document.fonts?.ready;
 }
 
-export async function capturarCotizacion(p, t) {
+/** "Fotografía" un bloque de HTML (con estilos en línea) y regresa un canvas */
+export async function capturarHTML(html, { ancho = ANCHO, fondo = '#ffffff', escala = 2 } = {}) {
   await cargarScript(HTML2PDF);
   const cont = document.createElement('div');
-  cont.style.cssText = `position:absolute;left:-${ANCHO * 3}px;top:0;width:${ANCHO}px`;
-  cont.innerHTML = htmlCotizacion(p, t);
+  cont.style.cssText = `position:absolute;left:-${ancho * 3}px;top:0;width:${ancho}px`;
+  cont.innerHTML = html;
   document.body.appendChild(cont);
   try {
     const el = cont.firstElementChild;
     await esperarImagenes(el);
-    const canvas = await window.html2pdf().set({
-      html2canvas: { scale: 2, scrollX: 0, scrollY: 0, windowWidth: ANCHO, backgroundColor: t.fondo, useCORS: true },
+    // scrollX/scrollY en 0: sin esto la imagen sale desplazada si la página estaba bajada
+    return await window.html2pdf().set({
+      html2canvas: { scale: escala, scrollX: 0, scrollY: 0, windowWidth: ancho, backgroundColor: fondo, useCORS: true },
     }).from(el).toCanvas().get('canvas');
-    return canvas;
   } finally { cont.remove(); }
 }
+
+/** Arma un PDF con varias páginas (cada canvas es una página de 210 mm de ancho) */
+export function pdfDeCanvas(canvases, nombre) {
+  const { jsPDF } = window.jspdf;
+  let doc = null;
+  for (const c of canvases) {
+    const alto = (c.height / c.width) * 210;
+    if (!doc) doc = new jsPDF({ unit: 'mm', format: [210, alto], orientation: 'portrait' });
+    else doc.addPage([210, alto], 'portrait');
+    doc.addImage(c.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, 210, alto);
+  }
+  doc?.save(nombre);
+}
+
+export const capturarCotizacion = (p, t) => capturarHTML(htmlCotizacion(p, t), { fondo: t.fondo });
 
 const nombreArchivo = (p, ext) => `Cotizacion_${String(p.cliente).trim().replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g, '_')}_${p.fecha}.${ext}`;
 

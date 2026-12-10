@@ -6,6 +6,7 @@ import * as acc from '../core/actions.js';
 import { icon } from '../ui/icons.js';
 import { abrirSheet, barra, compartirTexto, confirmar, toast, vacio, vibrar, activarSegmentado, segmentado } from '../ui/ui.js';
 import { cabecera } from './comun.js';
+import { abrirAlertaPrecio, alertasPendientes } from './alertas.js';
 import { reemplazarRuta } from '../router.js';
 
 const ui = { filtro: 'todos', busqueda: '' };
@@ -160,9 +161,12 @@ function abrirCompra(ins) {
       q('[data-ok]').onclick = () => {
         const { cant, precio } = calc();
         if (!(cant > 0)) { toast('Indica cuánto compraste', { tipo: 'error' }); return; }
-        acc.registrarCompra(ins.id, { cantidad: cant, precio });
-        toast(`+${formatear(cant, ins.familia)} de ${ins.nombre}`);
+        const costoAntes = ins.costo;
+        const nuevo = acc.registrarCompra(ins.id, { cantidad: cant, precio });
         cerrar();
+        if (costoAntes > 0 && nuevo?.costo > costoAntes * 1.05 && alertasPendientes().some(a => a.insumo.id === ins.id)) {
+          toast(`${ins.nombre} subió ${Math.round((nuevo.costo / costoAntes - 1) * 100)}%`, { tipo: 'info', duracion: 7000, accion: { label: 'Ver productos', fn: () => abrirAlertaPrecio(ins.id) } });
+        } else toast(`+${formatear(cant, ins.familia)} de ${ins.nombre}`);
       };
     },
   });

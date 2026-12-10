@@ -8,9 +8,9 @@ import * as nube from './cloud.js';
 
 const LS_KEY = 'dolcevida_v2';
 const V1_KEYS = ['pedidos_dolce_vida', 'inventario_dolce_vida', 'recetas_dolce_vida'];
-export const COLECCIONES = ['insumos', 'recetas', 'pedidos', 'clientes'];
+export const COLECCIONES = ['insumos', 'recetas', 'pedidos', 'clientes', 'gastos'];
 
-const vacio = () => ({ version: VERSION, insumos: [], recetas: [], pedidos: [], clientes: [], ajustes: { ...AJUSTES_DEFAULT } });
+const vacio = () => ({ version: VERSION, insumos: [], recetas: [], pedidos: [], clientes: [], gastos: [], ajustes: { ...AJUSTES_DEFAULT } });
 
 class Store {
   constructor() {
@@ -21,6 +21,7 @@ class Store {
     this.migradoAhora = false;
     this._unsubs = [];
     this._timer = null;
+    this.solicitudes = []; // pedidos que mandan los clientes desde el catálogo (solo con nube)
   }
 
   init() {
@@ -143,12 +144,18 @@ class Store {
       this.sync = { ...this.sync, estado: meta.pendiente ? 'pendiente' : (meta.cache && !navigator.onLine ? 'offline' : 'ok') };
       this.emit({ col, tipo: 'remoto' });
     }, (err) => this._setSync({ estado: 'error', error: err.message })));
+    // Solicitudes del catálogo público: viven solo en la nube
+    this._unsubs.push(nube.suscribir('solicitudes', (docs) => {
+      this.solicitudes = docs.sort((a, b) => (b.creado || 0) - (a.creado || 0));
+      this.emit({ col: 'solicitudes', tipo: 'remoto' });
+    }, () => {}));
   }
 
   desconectarNube() {
     this._unsubs.forEach(u => u());
     this._unsubs = [];
     this.nubeActiva = false;
+    this.solicitudes = [];
     this.sync = { modo: 'local', estado: 'ok', usuario: null };
     this.emit({ tipo: 'sync' });
   }

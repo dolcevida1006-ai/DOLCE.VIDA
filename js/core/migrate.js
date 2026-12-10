@@ -17,6 +17,9 @@ export const AJUSTES_DEFAULT = {
   tema: 'auto',
   diasSuper: 4,
   revisionesDescartadas: [],
+  horasTrabajo: 20,   // horas de trabajo a la semana (plan de producción)
+  horasHorno: 12,     // horas de horno disponibles a la semana
+  presupuestoSemana: 0,
 };
 
 const EMPAQUE = /(caja|domo|base pastel|capacillo|etiqueta|papel|vaso|bolsa|listón|liston|charola)/i;
@@ -255,6 +258,7 @@ export function migrarV1(raw) {
     recetas,
     pedidos,
     clientes,
+    gastos: [],
     ajustes: { ...AJUSTES_DEFAULT },
   };
   aplicarCorrecciones(estado);
@@ -303,6 +307,7 @@ export function normalizarRespaldo(obj) {
       recetas: obj.recetas || [],
       pedidos: obj.pedidos || [],
       clientes: obj.clientes || [],
+      gastos: obj.gastos || [],
       ajustes: { ...AJUSTES_DEFAULT, ...(obj.ajustes || {}) },
     };
   }

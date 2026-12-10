@@ -6,6 +6,8 @@ import * as acc from '../core/actions.js';
 import { icon, destello } from '../ui/icons.js';
 import { abrirSheet, anillo, colorNivel, confeti, confirmar, hacerDeslizable, toast, vibrar } from '../ui/ui.js';
 import { abrirWhatsApp, abrirCotizacion, textoPedido } from './cotizacion.js';
+import { abrirEtiquetas } from './etiquetas.js';
+import { abrirEnCalendario, calendario } from '../core/ics.js';
 
 export function ir(ruta) { location.hash = ruta; }
 
@@ -209,6 +211,8 @@ export function abrirDetallePedido(id) {
         <button class="btn btn-borde" data-pdf>${icon('pdf', { size: 18 })}Cotización</button>
         <button class="btn btn-borde" data-editar>${icon('editar', { size: 18 })}Editar</button>
         <button class="btn btn-borde" data-duplicar>${icon('duplicar', { size: 18 })}Repetir</button>
+        <button class="btn btn-borde" data-etiquetas>${icon('etiqueta', { size: 18 })}Etiquetas</button>
+        <button class="btn btn-borde" data-calendario>${icon('campana', { size: 18 })}Recordatorio</button>
       </div>
       <button class="btn btn-texto btn-bloque mt" style="color:var(--rojo)" data-borrar>${icon('basura', { size: 17 })}Eliminar pedido</button>
       ${cliente?.telefono ? '' : `<p class="tenue centro" style="font-size:.78rem;margin-top:6px">Tip: agrega el teléfono del cliente para enviarle WhatsApp directo.</p>`}
@@ -240,6 +244,11 @@ export function abrirDetallePedido(id) {
     c.querySelectorAll('[data-borrar-pago]').forEach(b => b.onclick = () => acc.eliminarPago(p.id, b.dataset.borrarPago));
     c.querySelector('[data-wa]').onclick = () => abrirWhatsApp(cliente?.telefono, textoPedido(p, { tipo: p.estado === 'Cotización' ? 'cotizacion' : 'recordatorio' }));
     c.querySelector('[data-pdf]').onclick = () => abrirCotizacion(p);
+    c.querySelector('[data-etiquetas]').onclick = () => abrirEtiquetas(p);
+    c.querySelector('[data-calendario]').onclick = () => {
+      abrirEnCalendario(calendario([p], store.ajustes.negocio), `pedido_${String(p.cliente).trim().replace(/\W+/g, '_')}.ics`);
+      toast('Agrégalo a tu Calendario: te avisará un día antes y 2 horas antes');
+    };
     c.querySelector('[data-editar]').onclick = () => { sheet.cerrar(); ir(`#/pedido/${encodeURIComponent(p.id)}`); };
     c.querySelector('[data-duplicar]').onclick = () => { sheet.cerrar(); ir(`#/pedido/repetir/${encodeURIComponent(p.id)}`); };
     c.querySelector('[data-borrar]').onclick = async () => { sheet.cerrar(); await accionPedido('borrar', p.id); };

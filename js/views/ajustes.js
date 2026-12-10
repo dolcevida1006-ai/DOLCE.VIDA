@@ -13,7 +13,7 @@ import { abrirDetalleInsumo } from './stock.js';
 import { abrirDetalleReceta } from './recetas.js';
 import { aplicarTema } from '../tema.js';
 
-const VERSION_APP = '2.1.0';
+const VERSION_APP = '2.2.0';
 
 function abrirEditorPlantilla() {
   const t = { id: nuevoId('t'), nombre: '', imagen: null, acento: '#C9577A', saludo: '', oscuro: false };
