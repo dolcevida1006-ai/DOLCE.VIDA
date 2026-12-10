@@ -753,3 +753,11 @@ button.paso { background: none; }
 .aviso .chips { flex-wrap: wrap; overflow: visible; margin: 8px 0 0; padding: 0; }
 .cuadrante .renglon-txt b { white-space: normal; }
 .top-barra > span { min-width: 0; }
+/* Editor de plantillas */
+.guia-plantilla summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; color: var(--rosa-fuerte); }
+.guia-plantilla summary::-webkit-details-marker { display: none; }
+.guia-plantilla ul { margin: 10px 0 0 18px; font-size: .86rem; line-height: 1.55; color: var(--tinta-2); }
+.interruptor-fila { display: flex; align-items: center; gap: 10px; padding: 8px 2px; font-size: .92rem; font-weight: 700; }
+.interruptor-fila input { width: 20px; height: 20px; accent-color: var(--rosa-fuerte); }
+.pasos-canva { margin: 10px 0 0 18px; font-size: .8rem; line-height: 1.5; color: var(--tinta-2); }
+a.btn { text-decoration: none; }

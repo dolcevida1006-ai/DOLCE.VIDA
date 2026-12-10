@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1588" height="2246" viewBox="0 0 1588 2246">
+  <!-- Guía de medidas para fondos de cotización de Dolce.vida (A4 vertical, 1588 × 2246 px) -->
+  <defs>
+    <pattern id="raya" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="28" height="28" fill="#FCE7EE"/><rect width="10" height="28" fill="#F7D3DF"/>
+    </pattern>
+  </defs>
+  <rect width="1588" height="2246" fill="#FFF7F9"/>
+
+  <!-- Zona libre para decorar (todo lo que no tapa el recuadro) -->
+  <rect x="0" y="0" width="1588" height="2246" fill="url(#raya)" opacity=".55"/>
+
+  <!-- Encabezado: aquí la app pone logo, nombre y "Cotización" -->
+  <rect x="0" y="0" width="1588" height="500" fill="#F7C9D6" opacity=".55"/>
+  <line x1="0" y1="500" x2="1588" y2="500" stroke="#C9577A" stroke-width="4" stroke-dasharray="18 12"/>
+  <circle cx="244" cy="250" r="132" fill="#fff" stroke="#C9577A" stroke-width="4" stroke-dasharray="14 10"/>
+  <text x="244" y="262" text-anchor="middle" font-family="Arial" font-size="34" fill="#C9577A">Logo</text>
+  <rect x="428" y="170" width="560" height="160" rx="18" fill="#fff" opacity=".8" stroke="#C9577A" stroke-width="3" stroke-dasharray="14 10"/>
+  <text x="708" y="246" text-anchor="middle" font-family="Georgia" font-size="56" fill="#8E3A57">Dolce.vida</text>
+  <text x="708" y="300" text-anchor="middle" font-family="Arial" font-size="28" fill="#8E3A57">nombre del negocio</text>
+  <rect x="1100" y="170" width="376" height="160" rx="18" fill="#fff" opacity=".8" stroke="#C9577A" stroke-width="3" stroke-dasharray="14 10"/>
+  <text x="1288" y="246" text-anchor="middle" font-family="Georgia" font-style="italic" font-size="52" fill="#8E3A57">Cotización</text>
+  <text x="1288" y="296" text-anchor="middle" font-family="Arial" font-size="26" fill="#8E3A57">folio y fecha</text>
+  <text x="794" y="440" text-anchor="middle" font-family="Arial" font-size="30" fill="#8E3A57">Encabezado (0 a 500 px): la app escribe aquí. Usa un fondo suave o decora las orillas.</text>
+
+  <!-- Recuadro de contenido -->
+  <rect x="80" y="552" width="1428" height="1614" rx="56" fill="#FFFFFF" opacity=".92" stroke="#C9577A" stroke-width="5" stroke-dasharray="22 14"/>
+  <text x="794" y="1250" text-anchor="middle" font-family="Georgia" font-size="64" fill="#8E3A57">Recuadro de contenido</text>
+  <text x="794" y="1320" text-anchor="middle" font-family="Arial" font-size="34" fill="#8E3A57">Productos, total y condiciones.</text>
+  <text x="794" y="1370" text-anchor="middle" font-family="Arial" font-size="34" fill="#8E3A57">La app pone aquí un recuadro blanco: no pongas nada importante debajo.</text>
+  <text x="794" y="1470" text-anchor="middle" font-family="Arial" font-size="30" fill="#B06A84">x 80 · y 552 · 1428 × 1614 px · esquinas redondeadas de 56 px</text>
+
+  <!-- Medidas -->
+  <text x="40" y="530" font-family="Arial" font-size="24" fill="#8E3A57">↕ 52 px</text>
+  <text x="794" y="2214" text-anchor="middle" font-family="Arial" font-size="28" fill="#8E3A57">Margen de 80 px alrededor del recuadro: zona libre para flores, listones, esquinas…</text>
+  <text x="794" y="2140" text-anchor="middle" font-family="Arial" font-size="26" fill="#B06A84">Página completa: 1588 × 2246 px (A4 vertical) · JPG o PNG</text>
+</svg>

@@ -8,6 +8,8 @@ import { abrirSheet, cargarScript, descargarArchivo, toast } from '../ui/ui.js';
 const HTML2PDF = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
 const ANCHO = 794; // A4 a 96 ppp
 const ALTO = 1000; // alto mínimo; crece si hay muchos productos
+// Plantillas con imagen propia: hoja A4 exacta (en el diseño: 1588 × 2246 px, ver img/guia-cotizacion.svg)
+export const ALTO_A4 = 1123;
 
 export const CONDICIONES_DEFAULT = 'Para apartar tu fecha se pide un anticipo del 50%. Precios válidos por 7 días.';
 
@@ -142,11 +144,12 @@ function desdePersonalizada(t) {
     tinta: oscuro ? '#F7EEF1' : '#3A2A30', suave: oscuro ? '#CDBBC2' : '#7A6870', linea: oscuro ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.1)',
     acento: t.acento, banda: 'transparent', bandaTinta: oscuro ? '#FFFFFF' : '#3A2A30', sello: t.acento, selloTinta: '#FFFFFF',
     saludo: t.saludo || PLANTILLA_BASE.saludo, imagen: t.imagen, decor: () => '',
+    encabezadoPropio: !!t.encabezadoPropio, recuadroPropio: !!t.recuadroPropio,
   };
 }
 
 export function plantillasDisponibles() {
-  return [...PLANTILLAS, ...(store.ajustes.plantillas || []).map(desdePersonalizada)];
+  return [...PLANTILLAS, ...store.get('plantillas').map(desdePersonalizada)];
 }
 
 /** Sugiere la plantilla según la fecha de entrega */
@@ -201,16 +204,16 @@ export function htmlCotizacion(p, t) {
   }).join('');
 
   return `
-  <div style="width:${ANCHO}px;min-height:${ALTO}px;position:relative;background:${t.fondo};color:${t.tinta};font-family:Nunito,Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column">
-    ${t.imagen ? `<img src="${t.imagen}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ''}
+  <div style="width:${ANCHO}px;min-height:${t.imagen ? ALTO_A4 : ALTO}px;position:relative;background:${t.fondo};color:${t.tinta};font-family:Nunito,Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column">
+    ${t.imagen ? `<img src="${t.imagen}" style="position:absolute;top:0;left:0;width:${ANCHO}px;height:${ALTO_A4}px;object-fit:cover;object-position:top">` : ''}
 
     <div style="position:relative;background:${t.banda};height:250px;padding:0 56px;display:flex;align-items:center;gap:26px">
       ${t.decor()}
-      <img src="img/logo-600.jpg" style="position:relative;width:132px;height:132px;border-radius:50%;object-fit:cover;border:5px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,0,0,.15)">
+      ${t.encabezadoPropio ? '<div style="flex:1"></div>' : `<img src="img/logo-600.jpg" style="position:relative;width:132px;height:132px;border-radius:50%;object-fit:cover;border:5px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,0,0,.15)">
       <div style="position:relative;flex:1;color:${t.bandaTinta}">
         <div style="font-family:${serif};font-size:52px;font-weight:600;letter-spacing:1px;line-height:1">${negocio}</div>
         <div style="font-family:${serif};font-style:italic;font-size:22px;opacity:.85;margin-top:6px">Homemade bakery</div>
-      </div>
+      </div>`}
       <div style="position:relative;text-align:right;color:${t.bandaTinta}">
         <div style="font-family:${serif};font-style:italic;font-size:36px;font-weight:600;line-height:1">Cotización</div>
         <div style="font-size:13px;opacity:.85;margin-top:8px">Folio ${folio(p)}</div>
@@ -219,7 +222,7 @@ export function htmlCotizacion(p, t) {
     </div>
     ${t.banda !== 'transparent' ? festón(t.banda, 'transparent') : ''}
 
-    <div style="position:relative;flex:1;display:flex;flex-direction:column;margin:${t.imagen ? '26px 40px 40px' : '18px 0 0'};padding:${t.imagen ? '34px 40px' : '10px 56px 40px'};background:${t.imagen ? t.papel : 'transparent'};border-radius:${t.imagen ? '28px' : '0'}">
+    <div style="position:relative;flex:1;display:flex;flex-direction:column;margin:${t.imagen ? '26px 40px 40px' : '18px 0 0'};padding:${t.imagen ? '34px 40px' : '10px 56px 40px'};background:${t.imagen && !t.recuadroPropio ? t.papel : 'transparent'};border-radius:${t.imagen ? '28px' : '0'}">
       <div style="display:flex;gap:24px;align-items:flex-end;padding-bottom:22px;border-bottom:2px solid ${t.acento}">
         <div style="flex:1">
           <div style="font-size:13px;color:${t.suave}">Preparado para</div>

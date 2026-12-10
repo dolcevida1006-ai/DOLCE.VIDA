@@ -4,7 +4,7 @@ import { esc, hoyISO, nuevoId } from '../core/format.js';
 import { detectarProblemas } from '../core/calc.js';
 import * as acc from '../core/actions.js';
 import { icon } from '../ui/icons.js';
-import { abrirSheet, comprimirImagen, confirmar, descargarArchivo, toast, vacio } from '../ui/ui.js';
+import { abrirSheet, comprimirImagen, confirmar, copiarTexto, descargarArchivo, toast, vacio } from '../ui/ui.js';
 import { reemplazarRuta } from '../router.js';
 import { PLANTILLAS, CONDICIONES_DEFAULT, desdePersonalizada, vistaMiniatura } from './cotizacion.js';
 import { cabeceraVolver, activarVolver } from './comun.js';
@@ -13,20 +13,68 @@ import { abrirDetalleInsumo } from './stock.js';
 import { abrirDetalleReceta } from './recetas.js';
 import { aplicarTema } from '../tema.js';
 
-const VERSION_APP = '2.2.1';
+const VERSION_APP = '2.3.0';
+
+// Abre Canva con un diseño en blanco de la medida exacta (1588 × 2246 px)
+export const CANVA_PLANTILLA = 'https://www.canva.com/design?create=true&width=1588&height=2246&units=px';
+
+const INSTRUCCIONES_IA = `Diseña un fondo para la cotización de una pastelería casera llamada Dolce.vida.
+Medidas exactas: 1588 × 2246 px (A4 vertical), formato JPG o PNG.
+
+Zonas (la app escribe encima, así que esas partes deben quedar limpias):
+• Encabezado, de 0 a 500 px de alto: la app pone a la izquierda el logo (círculo de 264 px centrado en x 244, y 250), al centro el nombre del negocio y a la derecha la palabra "Cotización". Usa un fondo suave o una banda de color; decora solo las orillas.
+• Recuadro de contenido: x 80, y 552, de 1428 × 1614 px con esquinas redondeadas de 56 px. La app pone ahí un recuadro blanco con los productos y el total: no pongas nada importante debajo.
+• Lo demás (margen de 80 px alrededor del recuadro y el fondo) es zona libre para decorar: flores, listones, esquinas, texturas.
+
+Estilo: [describe aquí la temporada o el evento, por ejemplo "Navidad, tonos rojo y dorado, acuarela"].
+Sin texto escrito en la imagen.`;
+
+async function descargarGuia() {
+  const img = new Image();
+  img.src = 'img/guia-cotizacion.svg';
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = 1588; c.height = 2246;
+  c.getContext('2d').drawImage(img, 0, 0, 1588, 2246);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const archivo = new File([blob], 'Guia_cotizacion_DolceVida.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [archivo] })) { try { await navigator.share({ files: [archivo] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  descargarArchivo(archivo.name, blob, 'image/png');
+}
 
 function abrirEditorPlantilla() {
-  const t = { id: nuevoId('t'), nombre: '', imagen: null, acento: '#C9577A', saludo: '', oscuro: false };
+  const t = { id: nuevoId('t'), nombre: '', imagen: null, acento: '#C9577A', saludo: '', oscuro: false, encabezadoPropio: false, recuadroPropio: false };
   const sheet = abrirSheet({
-    alto: 'full', titulo: 'Nueva plantilla', subtitulo: 'Sube una imagen de fondo y elige tu color',
+    alto: 'full', titulo: 'Nueva plantilla', subtitulo: 'Tu propio diseño de fondo para las cotizaciones',
     contenido: `
-      <div class="campo"><label>Nombre</label><input data-n placeholder="Ej. Navidad 2026, Bautizo, Primavera"></div>
+      <details class="tarjeta guia-plantilla">
+        <summary>${icon('regla', { size: 18 })}<b>Medidas para tu diseño</b></summary>
+        <ul>
+          <li>Tamaño: <b>1588 × 2246 px</b> (A4 vertical), JPG o PNG.</li>
+          <li><b>Arriba (0 a 500 px)</b> la app escribe el logo, el nombre y "Cotización": deja ese espacio suave.</li>
+          <li><b>Al centro</b> va un recuadro blanco de 1428 × 1614 px (empieza en x 80, y 552) con los productos y el total.</li>
+          <li>El margen de 80 px alrededor es para decorar: flores, listones, esquinas.</li>
+        </ul>
+        <div class="rejilla mt" style="grid-template-columns:1fr 1fr">
+          <button class="btn btn-borde btn-chico" data-guia>${icon('descargar', { size: 16 })}Guía en imagen</button>
+          <button class="btn btn-borde btn-chico" data-ia>${icon('copiar', { size: 16 })}Texto para una IA</button>
+        </div>
+        ${CANVA_PLANTILLA ? `<a class="btn btn-suave btn-bloque mt" href="${CANVA_PLANTILLA}" target="_blank" rel="noopener">${icon('enlace', { size: 16 })}Crear diseño en Canva (medida exacta)</a>` : ''}
+        <ol class="pasos-canva">
+          <li>En Canva, abre <b>Subidos</b> y pon la imagen <b>guia-cotizacion</b> (o la “Guía en imagen” de arriba) ocupando toda la hoja.</li>
+          <li>Decora alrededor del recuadro y en las orillas del encabezado.</li>
+          <li>Borra la guía y descarga en <b>PNG</b>. Súbelo aquí abajo.</li>
+        </ol>
+      </details>
+      <div class="campo mt"><label>Nombre</label><input data-n placeholder="Ej. Navidad 2026, Bautizo, Primavera"></div>
       <label class="btn btn-borde btn-bloque">${icon('camara', { size: 18 })}<span data-lbl>Elegir imagen de fondo</span><input type="file" accept="image/*" hidden data-img></label>
-      <p class="tenue" style="font-size:.8rem;margin:8px 2px 0">Funciona mejor una imagen vertical y suave (texturas, flores, nieve…). Encima se pone un recuadro para que el texto se lea.</p>
+      <p class="tenue" data-aviso-medida style="font-size:.8rem;margin:8px 2px 0"></p>
       <div class="fila mt">
         <div class="campo" style="margin:0"><label>Color principal</label><input type="color" data-c value="#C9577A" style="height:48px;padding:4px"></div>
-        <div class="campo" style="margin:0"><label>Fondo</label><select data-o><option value="0">Claro</option><option value="1">Oscuro</option></select></div>
+        <div class="campo" style="margin:0"><label>Letras</label><select data-o><option value="0">Oscuras (fondo claro)</option><option value="1">Claras (fondo oscuro)</option></select></div>
       </div>
+      <label class="interruptor-fila mt"><input type="checkbox" data-encab><span>Mi diseño ya trae el logo y el nombre</span></label>
+      <label class="interruptor-fila"><input type="checkbox" data-recuadro><span>Mi diseño ya trae el recuadro para el texto</span></label>
       <div class="campo mt"><label>Frase de despedida</label><input data-s placeholder="Ej. ¡Felices fiestas!"></div>
       <div class="seccion"><h2>Así se verá</h2></div>
       <div class="cot-preview" data-prev></div>`,
@@ -34,20 +82,30 @@ function abrirEditorPlantilla() {
   });
   const q = (x) => sheet.el.querySelector(x);
   const vista = () => vistaMiniatura(q('[data-prev]'), desdePersonalizada({ ...t, nombre: t.nombre || 'Mi plantilla' }));
+  q('[data-guia]').onclick = () => descargarGuia().catch(() => toast('No se pudo crear la guía', { tipo: 'error' }));
+  q('[data-ia]').onclick = async () => { await copiarTexto(INSTRUCCIONES_IA); toast('Instrucciones copiadas: pégalas en ChatGPT, Gemini o Canva IA'); };
   q('[data-n]').oninput = (e) => { t.nombre = e.target.value; };
   q('[data-s]').oninput = (e) => { t.saludo = e.target.value; vista(); };
   q('[data-c]').oninput = (e) => { t.acento = e.target.value; vista(); };
   q('[data-o]').onchange = (e) => { t.oscuro = e.target.value === '1'; vista(); };
+  q('[data-encab]').onchange = (e) => { t.encabezadoPropio = e.target.checked; vista(); };
+  q('[data-recuadro]').onchange = (e) => { t.recuadroPropio = e.target.checked; vista(); };
   q('[data-img]').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    t.imagen = await comprimirImagen(f, 1100, 0.8);
+    t.imagen = await comprimirImagen(f, 1600, 0.78);
     q('[data-lbl]').textContent = 'Cambiar imagen';
+    // Avisa si la imagen no es vertical A4 (se recortaría)
+    const im = new Image(); im.src = t.imagen; await im.decode();
+    const proporcion = im.naturalHeight / im.naturalWidth;
+    q('[data-aviso-medida]').textContent = Math.abs(proporcion - 2246 / 1588) > 0.05
+      ? `Tu imagen mide ${im.naturalWidth} × ${im.naturalHeight}: no es A4 vertical, así que se recortará un poco. Lo ideal es 1588 × 2246 px.`
+      : '✓ Medidas correctas.';
     vista();
   };
   q('[data-ok]').onclick = () => {
     if (!t.nombre.trim()) { toast('Ponle un nombre a la plantilla', { tipo: 'error' }); return; }
     if (!t.imagen) { toast('Elige una imagen de fondo', { tipo: 'error' }); return; }
-    store.setAjustes({ plantillas: [...(store.ajustes.plantillas || []), { ...t, nombre: t.nombre.trim() }] });
+    store.upsert('plantillas', { ...t, nombre: t.nombre.trim() });
     toast('Plantilla guardada');
     sheet.cerrar();
   };
@@ -55,7 +113,7 @@ function abrirEditorPlantilla() {
 }
 
 function seccionPlantillas(a) {
-  const todas = [...PLANTILLAS, ...(a.plantillas || []).map(desdePersonalizada)];
+  const todas = [...PLANTILLAS, ...store.get('plantillas').map(desdePersonalizada)];
   const actual = a.plantilla || 'auto';
   return `<div class="seccion" id="plantillas"><h2>${icon('pdf', { size: 22 })}Plantillas de cotización</h2></div>
     <p class="muted" style="font-size:.85rem;margin:-4px 0 12px">La marcada se usa por defecto. Con <b>Según la fecha</b> se elige sola: Navidad en diciembre, Halloween a finales de octubre, San Valentín y Día de las Madres en sus fechas.</p>
@@ -184,8 +242,8 @@ export default {
         e.stopPropagation();
         confirmar({ titulo: 'Eliminar plantilla', mensaje: 'Las cotizaciones ya enviadas no cambian.', ok: 'Eliminar', peligro: true }).then(ok => {
           if (!ok) return;
-          const resto = (store.ajustes.plantillas || []).filter(t => t.id !== quitar.dataset.quitar);
-          store.setAjustes({ plantillas: resto, plantilla: store.ajustes.plantilla === quitar.dataset.quitar ? 'auto' : store.ajustes.plantilla });
+          store.remove('plantillas', quitar.dataset.quitar);
+          store.setAjustes({ plantilla: store.ajustes.plantilla === quitar.dataset.quitar ? 'auto' : store.ajustes.plantilla });
         });
         return;
       }
@@ -193,7 +251,7 @@ export default {
     });
     q('[data-nueva-plantilla]').onclick = abrirEditorPlantilla;
     requestAnimationFrame(() => {
-      const todas = [...PLANTILLAS, ...(a.plantillas || []).map(desdePersonalizada)];
+      const todas = [...PLANTILLAS, ...store.get('plantillas').map(desdePersonalizada)];
       el.querySelectorAll('[data-mini]').forEach(c => { const t = todas.find(x => x.id === c.dataset.mini); if (t) vistaMiniatura(c, t); });
     });
     q('[data-margen]').addEventListener('change', (e) => { store.setAjustes({ margen: Math.max(0, Number(e.target.value) || 0) }); toast('Guardado'); });

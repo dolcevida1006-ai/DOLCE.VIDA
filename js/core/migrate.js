@@ -259,6 +259,7 @@ export function migrarV1(raw) {
     pedidos,
     clientes,
     gastos: [],
+    plantillas: [],
     ajustes: { ...AJUSTES_DEFAULT },
   };
   aplicarCorrecciones(estado);
@@ -308,7 +309,8 @@ export function normalizarRespaldo(obj) {
       pedidos: obj.pedidos || [],
       clientes: obj.clientes || [],
       gastos: obj.gastos || [],
-      ajustes: { ...AJUSTES_DEFAULT, ...(obj.ajustes || {}) },
+      plantillas: [...(obj.plantillas || []), ...(obj.ajustes?.plantillas || [])],
+      ajustes: { ...AJUSTES_DEFAULT, ...(obj.ajustes || {}), plantillas: undefined },
     };
   }
   if (esV1(obj)) return migrarV1(obj);

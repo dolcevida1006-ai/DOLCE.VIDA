@@ -22,6 +22,7 @@ const P = {
   carrito: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2.5 3.5h3l2.5 12h11l2-8.5H6.5"/>',
   whatsapp: '<path d="M4 20l1.2-3.6A8 8 0 1 1 8 19z"/><path d="M9 8.8c0 3.3 2.9 6.2 6.2 6.2l1.3-1.5-2-1-1 .8a4.5 4.5 0 0 1-2.8-2.8l.8-1-1-2z"/>',
   compartir: '<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
+  regla: '<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v4M15 8v3M19 8v2"/>',
   descargar: '<path d="M12 3.5v12M7 11l5 5 5-5"/><path d="M4.5 20h15"/>',
   subir: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4.5 20h15"/>',
   derecha: '<path d="m9 5 7 7-7 7"/>',

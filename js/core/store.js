@@ -8,9 +8,10 @@ import * as nube from './cloud.js';
 
 const LS_KEY = 'dolcevida_v2';
 const V1_KEYS = ['pedidos_dolce_vida', 'inventario_dolce_vida', 'recetas_dolce_vida'];
-export const COLECCIONES = ['insumos', 'recetas', 'pedidos', 'clientes', 'gastos'];
+// Las plantillas de cotización van aparte: sus imágenes no caben en el documento de ajustes (límite de 1 MB)
+export const COLECCIONES = ['insumos', 'recetas', 'pedidos', 'clientes', 'gastos', 'plantillas'];
 
-const vacio = () => ({ version: VERSION, insumos: [], recetas: [], pedidos: [], clientes: [], gastos: [], ajustes: { ...AJUSTES_DEFAULT } });
+const vacio = () => ({ version: VERSION, insumos: [], recetas: [], pedidos: [], clientes: [], gastos: [], plantillas: [], ajustes: { ...AJUSTES_DEFAULT } });
 
 class Store {
   constructor() {
@@ -29,7 +30,14 @@ class Store {
     try { data = JSON.parse(localStorage.getItem(LS_KEY)); } catch { data = null; }
     if (data?.version === VERSION) {
       this.state = { ...vacio(), ...data, ajustes: { ...AJUSTES_DEFAULT, ...(data.ajustes || {}) } };
-      if (aplicarCorrecciones(this.state).length) this._guardarLocal(true);
+      let cambio = aplicarCorrecciones(this.state).length > 0;
+      // Versiones anteriores guardaban las plantillas dentro de ajustes
+      if (this.state.ajustes.plantillas?.length) {
+        this.state.plantillas = [...this.state.plantillas, ...this.state.ajustes.plantillas];
+        cambio = true;
+      }
+      if ('plantillas' in this.state.ajustes) { delete this.state.ajustes.plantillas; cambio = true; }
+      if (cambio) this._guardarLocal(true);
     } else {
       const v1 = {};
       V1_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v) v1[k] = v; });
