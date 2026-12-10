@@ -1,0 +1,120 @@
+import { store } from '../core/store.js';
+import { esc, fechaLarga, saludo, hoyISO } from '../core/format.js';
+import { pedidosActivos, simularStock, planProduccion, saldoPedido, costoPedido, detectarProblemas } from '../core/calc.js';
+import { formatear } from '../core/units.js';
+import { icon } from '../ui/icons.js';
+import { animarContadores, vacio } from '../ui/ui.js';
+import { cabecera, tarjetaPedido, activarTarjetasPedido, colorPedido, ir } from './comun.js';
+import { estadoSync } from './sync.js';
+
+export default {
+  nav: 'inicio',
+  live: true,
+  render(el) {
+    const s = store.state;
+    const activos = pedidosActivos(s.pedidos);
+    const sim = simularStock(s);
+    const hoy = hoyISO();
+    const mes = hoy.slice(0, 7);
+    const entregadosMes = s.pedidos.filter(p => p.estado === 'Entregado' && String(p.fecha).startsWith(mes));
+    const ventasMes = entregadosMes.reduce((a, p) => a + (Number(p.total) || 0), 0);
+    const utilidadMes = ventasMes - entregadosMes.reduce((a, p) => a + costoPedido(p), 0);
+    const porCobrar = s.pedidos.filter(p => ['Pendiente', 'Preparado', 'Entregado'].includes(p.estado)).reduce((a, p) => a + saldoPedido(p), 0);
+    const cotizaciones = s.pedidos.filter(p => p.estado === 'Cotización').length;
+    const produccion = planProduccion(s, 1);
+    const problemas = detectarProblemas(s);
+    const hoyPedidos = activos.filter(p => p.fecha <= hoy).length;
+
+    // Insumos con algo apartado o en riesgo
+    const criticos = [...sim.porInsumo.values()]
+      .filter(x => x.comprometido > 0 || (x.insumo.minimo > 0 && x.insumo.stock < x.insumo.minimo))
+      .map(x => {
+        const faltante = activos.reduce((acc, p) => acc + (sim.porPedido.get(p.id)?.faltantes.find(f => f.insumo.id === x.insumo.id)?.falta || 0), 0);
+        return { ...x, faltante };
+      })
+      .sort((a, b) => (b.faltante > 0) - (a.faltante > 0) || (a.disponible / (a.insumo.stock || 1)) - (b.disponible / (b.insumo.stock || 1)))
+      .slice(0, 6);
+
+    const negocio = esc(s.ajustes.negocio || 'Dolce.vida');
+
+    el.innerHTML = `
+      ${cabecera({
+        eyebrow: esc(fechaLarga(hoy)),
+        titulo: `${saludo()},<br><em>${negocio}</em>`,
+        acciones: `
+          <button class="btn-icono" data-ir="#/clientes" aria-label="Clientes">${icon('clientes')}</button>
+          <button class="btn-icono" data-ir="#/ajustes" aria-label="Ajustes">${icon('ajustes')}${problemas.length ? '<span class="punto"></span>' : ''}</button>`,
+      })}
+      <div class="flex" style="margin:-8px 2px 16px;flex-wrap:wrap">${estadoSync()}
+        ${cotizaciones ? `<button class="etiqueta lila" data-ir="#/pedidos/cotizaciones">${cotizaciones} cotización${cotizaciones > 1 ? 'es' : ''} por confirmar</button>` : ''}
+      </div>
+
+      ${store.migradoAhora ? `<div class="aviso rosa mb">${icon('brillo')}<div><b>¡Tu app se actualizó!</b>Convertí tus datos al nuevo sistema de unidades. Revisa los puntos marcados.
+        <button class="btn btn-suave btn-chico" data-ir="#/ajustes/revision">Revisar ahora</button></div></div>`
+        : problemas.length ? `<button class="aviso mb" style="width:100%;text-align:left" data-ir="#/ajustes/revision">${icon('revisar')}<div><b>${problemas.length} cosa${problemas.length > 1 ? 's' : ''} por revisar en tus datos</b>Precios faltantes, cantidades raras o productos con pérdida.</div>${icon('derecha', { size: 18 })}</button>` : ''}
+
+      <div class="kpis escalonar">
+        <div class="kpi destacado" style="--i:0"><span class="kpi-deco">${icon('brillo', { size: 70, trazo: 1.2 })}</span>
+          <div class="kpi-lbl">${icon('dinero', { size: 15 })}Ventas del mes</div>
+          <div class="kpi-val" data-contar="${ventasMes}" data-formato="dinero">$0</div>
+          <div class="kpi-sub">${entregadosMes.length} pedidos entregados</div></div>
+        <div class="kpi" style="--i:1"><div class="kpi-lbl">${icon('analisis', { size: 15 })}Ganancia</div>
+          <div class="kpi-val ${utilidadMes >= 0 ? 'ganancia' : 'perdida'}" data-contar="${utilidadMes}" data-formato="dinero">$0</div>
+          <div class="kpi-sub">${ventasMes > 0 ? Math.round((utilidadMes / ventasMes) * 100) : 0}% de margen</div></div>
+        <div class="kpi" style="--i:2"><div class="kpi-lbl">${icon('pedidos', { size: 15 })}Por entregar</div>
+          <div class="kpi-val" data-contar="${activos.length}">0</div>
+          <div class="kpi-sub">${hoyPedidos ? `${hoyPedidos} para hoy` : 'nada para hoy'}</div></div>
+        <div class="kpi" style="--i:3"><div class="kpi-lbl">${icon('reloj', { size: 15 })}Por cobrar</div>
+          <div class="kpi-val" data-contar="${porCobrar}" data-formato="dinero">$0</div>
+          <div class="kpi-sub">saldos pendientes</div></div>
+      </div>
+
+      ${produccion.length ? `
+        <div class="tarjeta produccion mt">
+          <span class="deco">${icon('pastel', { size: 140, trazo: 1 })}</span>
+          <h3>${icon('produccion', { size: 22 })}A hornear hoy y mañana</h3>
+          <div class="mt">${produccion.map(g => `
+            <div class="renglon">
+              <div class="renglon-txt"><b>${esc(g.receta.nombre)}</b><small>${[...g.detalle].map(([n, c]) => `${c} × ${esc(n)}`).join(' · ')}</small></div>
+              <div class="renglon-val">${g.lotes >= 0.995 ? (Math.round(g.lotes * 10) / 10) : (Math.round(g.lotes * 100) / 100)}<small>tanda${g.lotes > 1.05 ? 's' : ''}</small></div>
+            </div>`).join('')}</div>
+        </div>` : ''}
+
+      <div class="seccion"><h2>Pedidos <span class="contador">${activos.length}</span></h2><a class="enlace" href="#/pedidos">Ver todos ${icon('derecha', { size: 15 })}</a></div>
+      <div class="lista escalonar">
+        ${activos.length ? activos.slice(0, 12).map((p, i) => tarjetaPedido(p, sim, i)).join('')
+          : `<div class="tarjeta">${vacio({ icono: 'pastel', titulo: '¡Todo al día!', texto: 'No tienes pedidos pendientes. Es buen momento para planear o descansar ✨', accion: '<button class="btn btn-primario" data-ir="#/pedido/nuevo">Nuevo pedido</button>' })}</div>`}
+      </div>
+      ${activos.length > 0 ? `<p class="tenue centro mt" style="font-size:.78rem">Desliza una tarjeta → para marcarla lista o entregada, ← para editar.</p>` : ''}
+
+      ${criticos.length ? `
+        <div class="seccion"><h2>Insumos apartados</h2><a class="enlace" href="#/stock/super">${icon('carrito', { size: 15 })} Lista del súper</a></div>
+        <div class="tarjeta">
+          ${criticos.map(x => {
+            const total = Math.max(x.insumo.stock || 0, x.comprometido + x.faltante, 0.0001);
+            return `<div style="margin-bottom:14px" class="tocable" data-ir="#/stock/${esc(x.insumo.id)}">
+              <div class="flex entre" style="font-size:.88rem;margin-bottom:6px">
+                <b>${esc(x.insumo.nombre)}</b>
+                <span class="${x.faltante > 0 ? 'perdida' : 'muted'}" style="font-weight:800;font-size:.8rem">${x.faltante > 0 ? `Faltan ${formatear(x.faltante, x.insumo.familia)}` : `Libre: ${formatear(x.disponible, x.insumo.familia)}`}</span>
+              </div>
+              <div class="barra-multi">
+                ${x.segmentos.map(sg => `<span style="width:${(sg.cantidad / total) * 100}%;background:${colorPedido(sg.pedidoId)}" title="${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
+                <span style="width:${(x.disponible / total) * 100}%;background:var(--verde);opacity:.55"></span>
+                ${x.faltante > 0 ? `<span style="width:${(x.faltante / total) * 100}%;background:repeating-linear-gradient(45deg,var(--rojo) 0 4px,var(--rojo-suave) 4px 8px)"></span>` : ''}
+              </div>
+            </div>`;
+          }).join('')}
+          <div class="leyenda"><span><i style="background:var(--rosa)"></i>Apartado por pedido</span><span><i style="background:var(--verde);opacity:.55"></i>Libre</span><span><i style="background:var(--rojo)"></i>Falta</span></div>
+        </div>` : ''}
+
+      <button class="fab" data-ir="#/pedido/nuevo" aria-label="Nuevo pedido">${icon('plus', { size: 28, trazo: 2.4 })}</button>
+    `;
+    el.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.ir === '#/ajustes/revision') store.migradoAhora = false;
+      ir(b.dataset.ir);
+    }));
+    activarTarjetasPedido(el);
+    animarContadores(el);
+  },
+};
+

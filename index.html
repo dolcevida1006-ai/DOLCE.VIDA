@@ -1,70 +1,38 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-tema="claro">
 <head>
-    <link rel="manifest" href="manifest.json">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dolce.vida</title>
+  <meta name="description" content="Gestión de pedidos, recetas e inventario de Dolce.vida">
+  <meta name="theme-color" content="#FDD3DE">
 
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Dolce.vida">
+  <!-- App instalable en iPhone (Compartir > Agregar a inicio) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Dolce.vida">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="img/icon-192.png">
 
-    <link rel="apple-touch-icon" href="icon-192.png">
-    
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dolce.vida - Gestión de Pastelería</title>
-    <link rel="stylesheet" href="css/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Aplica el tema antes de pintar para evitar parpadeo
+    try {
+      const a = JSON.parse(localStorage.getItem('dolcevida_v2') || '{}').ajustes || {};
+      const t = a.tema || 'auto';
+      if (t === 'oscuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'oscuro';
+    } catch (e) {}
+  </script>
 </head>
 <body>
-
-    <header class="app-header">
-        <h1>🧁 Dolce.vida</h1>
-        <p>Panel de Control</p>
-    </header>
-
-    <main class="app-container">
-        
-        <section class="dashboard-section">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h2>🚨 Pedidos Pendientes</h2>
-
-            </div>
-            <div id="lista-pedidos-pendientes" class="cards-grid">
-                </div>
-        </section>
-
-        <section class="dashboard-section">
-            <h2>📊 Estado de Insumos</h2>
-            <div class="card" id="lista-inventario-progreso">
-                <p style="text-align:center; color:#888;">Cargando balance de almacén...</p>
-            </div>
-        </section>
-
-    </main>
-    
-    <section class="dashboard-section" style="margin-bottom: 80px;">
-        <h2>💾 Datos (Copia de Seguridad)</h2>
-        <div class="card" style="display: flex; justify-content: center; gap: 10px; padding: 15px;">
-            <button onclick="descargarDatos()" style="background: #ffb7d5; color: #5c2a3d; padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; flex: 1;">
-                📥 Descargar
-            </button>
-            
-            <button onclick="document.getElementById('input-subir-datos').click()" style="background: #ff007f; color: white; padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; flex: 1;">
-                📤 Subir
-            </button>
-            
-            <input type="file" id="input-subir-datos" style="display: none;" accept=".json" onchange="subirDatos(event)">
-        </div>
-    </section>
-
-    <nav class="app-nav">
-        <a href="index.html" class="nav-item active">🏠 Inicio</a>
-        <a href="pedidos.html" class="nav-item">📋 Pedidos</a>
-        <a href="inventario.html" class="nav-item">📦 Stock</a>
-        <a href="recetas.html" class="nav-item">📖 Recetas</a>
-        <a href="analisis.html" class="nav-item">📊 Análisis</a>
-    </nav>
-
-    <script src="js/api.js"></script>
-    <script src="js/main.js"></script>
+  <div class="splash" aria-hidden="true"><img src="img/logo-600.jpg" alt=""></div>
+  <div id="app"></div>
+  <noscript><p style="padding:30px;text-align:center">Dolce.vida necesita JavaScript activado.</p></noscript>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
