@@ -4,7 +4,7 @@ import { costoReceta, costoPresentacion, costoPorPorcion, lotesPosibles, margenD
 import { formatear } from '../core/units.js';
 import * as acc from '../core/actions.js';
 import { icon, destello } from '../ui/icons.js';
-import { abrirSheet, barra, confirmar, toast, vacio, vibrar } from '../ui/ui.js';
+import { abrirSheet, barra, comprimirImagen, confirmar, toast, vacio, vibrar } from '../ui/ui.js';
 import { cabecera, ir } from './comun.js';
 import { reemplazarRuta } from '../router.js';
 
@@ -44,7 +44,8 @@ export function abrirDetalleReceta(id) {
     const margenObj = store.ajustes.margen ?? 70;
     const maxCosto = Math.max(...costo.detalle.map(d => d.costo), 0.0001);
     sheet.cuerpo.querySelector('[data-c]').innerHTML = `
-      <div style="margin:0 -20px 14px;position:relative">${portada(r, 'receta-foto')}</div>
+      <div style="margin:0 -20px 14px;position:relative">${portada(r, 'receta-foto')}
+        <label class="foto-rapida">${icon('camara', { size: 16 })}${r.foto ? 'Cambiar foto' : 'Agregar foto'}<input type="file" accept="image/*" data-foto-rapida></label></div>
       <h2 class="grande">${esc(r.nombre)}</h2>
       <p class="muted">Rinde ${r.rinde} ${r.rinde === 1 ? 'pieza' : 'piezas/porciones'}${r.notas ? ` · ${esc(r.notas)}` : ''}</p>
 
@@ -83,6 +84,13 @@ export function abrirDetalleReceta(id) {
         <button class="btn btn-borde" data-borrar style="color:var(--rojo)">${icon('basura', { size: 18 })}</button>
       </div>`;
     const c = sheet.cuerpo;
+    c.querySelector('[data-foto-rapida]').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        acc.guardarReceta({ ...r, foto: await comprimirImagen(f) });
+        toast('Foto guardada');
+      } catch { toast('No se pudo leer esa imagen. Prueba con otra.', { tipo: 'error' }); }
+    };
     c.querySelectorAll('[data-escala]').forEach(b => b.onclick = () => { escala = Number(b.dataset.escala); vibrar(4); pintar(); });
     c.querySelector('[data-editar]').onclick = () => { sheet.cerrar(); ir(`#/receta/${encodeURIComponent(r.id)}`); };
     c.querySelector('[data-duplicar]').onclick = () => { const n = acc.duplicarReceta(r.id); sheet.cerrar(); toast('Receta copiada'); ir(`#/receta/${encodeURIComponent(n.id)}`); };

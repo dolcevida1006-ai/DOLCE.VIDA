@@ -5,7 +5,7 @@ import * as acc from '../core/actions.js';
 import { icon } from '../ui/icons.js';
 import { confeti, toast, vibrar, vacio } from '../ui/ui.js';
 import { cabeceraVolver, activarVolver, ir } from './comun.js';
-import { descargarPDF, abrirWhatsApp, textoPedido } from './cotizacion.js';
+import { abrirCotizacion, abrirWhatsApp, textoPedido } from './cotizacion.js';
 
 function nuevoItem() {
   return { id: nuevoId('l'), recetaId: '', presentacionId: '', cantidad: 1, precio: 0, precioTocado: false };
@@ -79,7 +79,7 @@ export default {
         </div>
 
         <div class="rejilla mt2" style="grid-template-columns:1fr 1fr">
-          <button type="button" class="btn btn-borde" data-cotizar>${icon('pdf', { size: 18 })}Cotización PDF</button>
+          <button type="button" class="btn btn-borde" data-cotizar>${icon("pdf", { size: 18 })}Crear cotización</button>
           <button type="button" class="btn btn-borde" data-wa>${icon('whatsapp', { size: 18 })}Enviar por WA</button>
         </div>
         <div data-resumen class="mt"></div>
@@ -230,17 +230,24 @@ export default {
       toast(modo === 'editar' ? 'Pedido actualizado' : p.estado === 'Cotización' ? 'Cotización guardada' : '¡Pedido guardado! 🎀');
       ir(p.estado === 'Cotización' ? '#/pedidos/cotizaciones' : '#/inicio');
     };
+    // Tras cotizar regresamos a Pedidos y abrimos la hoja de la cotización encima
+    const volverAPedidos = (p) => {
+      const destino = p.estado === 'Cotización' ? '#/pedidos/cotizaciones' : '#/pedidos';
+      toast(p.estado === 'Cotización' ? 'Cotización guardada' : 'Pedido guardado');
+      ir(destino);
+      return new Promise(r => setTimeout(r, 260));
+    };
     $('[data-cotizar]').onclick = async () => {
       const p = guardar(modo === 'editar' ? null : 'Cotización');
       if (!p) return;
-      await descargarPDF(p);
-      ir(`#/pedido/${encodeURIComponent(p.id)}`);
+      await volverAPedidos(p);
+      abrirCotizacion(p);
     };
-    $('[data-wa]').onclick = () => {
+    $('[data-wa]').onclick = async () => {
       const p = guardar(modo === 'editar' ? null : 'Cotización');
       if (!p) return;
       abrirWhatsApp(telefono, textoPedido(p));
-      ir(`#/pedido/${encodeURIComponent(p.id)}`);
+      await volverAPedidos(p);
     };
     $('[data-form]').addEventListener('submit', (e) => e.preventDefault());
 

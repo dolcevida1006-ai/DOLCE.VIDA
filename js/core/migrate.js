@@ -249,7 +249,7 @@ export function migrarV1(raw) {
     return ped;
   });
 
-  return {
+  const estado = {
     version: VERSION,
     insumos,
     recetas,
@@ -257,6 +257,41 @@ export function migrarV1(raw) {
     clientes,
     ajustes: { ...AJUSTES_DEFAULT },
   };
+  aplicarCorrecciones(estado);
+  return estado;
+}
+
+/**
+ * Correcciones verificadas a mano sobre los datos reales de Dolce.vida.
+ * Se aplican una sola vez (ajustes.correcciones) y regresan la lista de cambios.
+ */
+export const VERSION_CORRECCIONES = 1;
+export function aplicarCorrecciones(estado) {
+  const cambios = [];
+  if ((estado.ajustes?.correcciones || 0) >= VERSION_CORRECCIONES) return cambios;
+  const n = (t) => normalizarTexto(t);
+  const hoy = new Date().toISOString().slice(0, 10);
+  for (const ins of estado.insumos || []) {
+    // Existencias imposibles (errores de captura): se ponen en 0 para recontar
+    const limite = ins.familia === 'pieza' ? 400 : 60000;
+    if ((ins.stock || 0) > limite) {
+      ins.historial = [...(ins.historial || []), { fecha: hoy, costo: ins.costo, nota: `Existencia corregida: ${Math.round(ins.stock)} era un error de captura` }];
+      ins.stock = 0;
+      cambios.push(`${ins.nombre}: existencia imposible, puesta en 0 para recontar`);
+    }
+    // "Base Pastel 70x50" es una pieza (ya convertida); la nota queda resuelta
+    if (n(ins.nombre).includes('base pastel 70x50')) ins.revisar = [];
+  }
+  for (const r of estado.recetas || []) {
+    const nombre = n(r.nombre);
+    // Verificado: la Carlota rinde 12 rebanadas y usa 12 domos; la plancha usa 1 base
+    if (nombre.includes('carlota') || nombre.includes('plancha')) {
+      if (r.revisar?.length) cambios.push(`${r.nombre.trim()}: conversiones confirmadas`);
+      r.revisar = [];
+    }
+  }
+  estado.ajustes = { ...(estado.ajustes || {}), correcciones: VERSION_CORRECCIONES };
+  return cambios;
 }
 
 /** Acepta v1 o v2 y regresa siempre v2 */

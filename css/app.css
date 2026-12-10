@@ -645,3 +645,30 @@ button.paso { background: none; }
 @media print {
   .nav, .fab, .total-barra { display: none !important; }
 }
+
+/* ---------- Cotización ---------- */
+.cot-plantillas { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 14px; padding: 2px 20px 6px; scrollbar-width: none; }
+.cot-plantillas::-webkit-scrollbar { display: none; }
+.cot-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 7px; border-radius: 999px; background: var(--tarjeta); border: 1.5px solid var(--linea); font: 700 .85rem var(--f-texto); color: var(--tinta-2); transition: border-color .2s, background .2s, transform .2s var(--resorte); }
+.cot-chip:active { transform: scale(.95); }
+.cot-chip.activo { border-color: var(--rosa-fuerte); color: var(--tinta); background: var(--rosa-suave); }
+.cot-chip[data-nueva] { padding-left: 12px; border-style: dashed; }
+.cot-muestra { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.cot-preview { position: relative; border-radius: 14px; overflow: hidden; box-shadow: var(--sombra-2); background: #fff; transition: height .3s var(--ease); }
+.cot-escala { width: 794px; transform-origin: 0 0; pointer-events: none; }
+.cot-acciones { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; width: 100%; }
+.cot-acciones .btn { padding-inline: 8px; }
+.girando { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: girar .7s linear infinite; display: inline-block; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ---------- Plantillas en ajustes ---------- */
+.plantillas-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.plantilla-tarjeta { position: relative; border-radius: 14px; overflow: hidden; background: var(--tarjeta); box-shadow: var(--sombra-1); border: 2px solid transparent; text-align: left; padding: 0; }
+.plantilla-tarjeta.activo { border-color: var(--rosa-fuerte); }
+.plantilla-tarjeta .cot-preview { border-radius: 0; box-shadow: none; }
+.plantilla-tarjeta b { display: block; padding: 8px 10px 9px; font-size: .82rem; }
+.plantilla-tarjeta .quitar { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 10px; background: var(--vidrio); display: grid; place-items: center; color: var(--rojo); }
+
+/* ---------- Fotos de recetas ---------- */
+.foto-rapida { position: absolute; right: 16px; bottom: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--vidrio); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); font: 800 .8rem var(--f-texto); color: var(--tinta); cursor: pointer; }
+.foto-rapida input { display: none; }

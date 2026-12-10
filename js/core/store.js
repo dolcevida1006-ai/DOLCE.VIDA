@@ -3,7 +3,7 @@
 // Guarda siempre una copia en el teléfono (localStorage) y, si la nube
 // está activa, sincroniza cada cambio con Firestore en tiempo real.
 // =====================================================================
-import { migrarV1, AJUSTES_DEFAULT, VERSION, normalizarRespaldo } from './migrate.js';
+import { migrarV1, AJUSTES_DEFAULT, VERSION, normalizarRespaldo, aplicarCorrecciones } from './migrate.js';
 import * as nube from './cloud.js';
 
 const LS_KEY = 'dolcevida_v2';
@@ -28,6 +28,7 @@ class Store {
     try { data = JSON.parse(localStorage.getItem(LS_KEY)); } catch { data = null; }
     if (data?.version === VERSION) {
       this.state = { ...vacio(), ...data, ajustes: { ...AJUSTES_DEFAULT, ...(data.ajustes || {}) } };
+      if (aplicarCorrecciones(this.state).length) this._guardarLocal(true);
     } else {
       const v1 = {};
       V1_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v) v1[k] = v; });

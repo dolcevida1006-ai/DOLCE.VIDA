@@ -5,7 +5,7 @@ import { costoPedido, pagadoPedido, saldoPedido, momentoPedido, simularStock } f
 import * as acc from '../core/actions.js';
 import { icon, destello } from '../ui/icons.js';
 import { abrirSheet, anillo, colorNivel, confeti, confirmar, hacerDeslizable, toast, vibrar } from '../ui/ui.js';
-import { abrirWhatsApp, descargarPDF, textoPedido } from './cotizacion.js';
+import { abrirWhatsApp, abrirCotizacion, textoPedido } from './cotizacion.js';
 
 export function ir(ruta) { location.hash = ruta; }
 
@@ -206,7 +206,7 @@ export function abrirDetallePedido(id) {
       <div class="seccion"><h2>Acciones</h2></div>
       <div class="rejilla" style="grid-template-columns:1fr 1fr">
         <button class="btn btn-borde" data-wa>${icon('whatsapp', { size: 18 })}WhatsApp</button>
-        <button class="btn btn-borde" data-pdf>${icon('pdf', { size: 18 })}PDF</button>
+        <button class="btn btn-borde" data-pdf>${icon('pdf', { size: 18 })}Cotización</button>
         <button class="btn btn-borde" data-editar>${icon('editar', { size: 18 })}Editar</button>
         <button class="btn btn-borde" data-duplicar>${icon('duplicar', { size: 18 })}Repetir</button>
       </div>
@@ -239,7 +239,7 @@ export function abrirDetallePedido(id) {
     });
     c.querySelectorAll('[data-borrar-pago]').forEach(b => b.onclick = () => acc.eliminarPago(p.id, b.dataset.borrarPago));
     c.querySelector('[data-wa]').onclick = () => abrirWhatsApp(cliente?.telefono, textoPedido(p, { tipo: p.estado === 'Cotización' ? 'cotizacion' : 'recordatorio' }));
-    c.querySelector('[data-pdf]').onclick = () => descargarPDF(p);
+    c.querySelector('[data-pdf]').onclick = () => abrirCotizacion(p);
     c.querySelector('[data-editar]').onclick = () => { sheet.cerrar(); ir(`#/pedido/${encodeURIComponent(p.id)}`); };
     c.querySelector('[data-duplicar]').onclick = () => { sheet.cerrar(); ir(`#/pedido/repetir/${encodeURIComponent(p.id)}`); };
     c.querySelector('[data-borrar]').onclick = async () => { sheet.cerrar(); await accionPedido('borrar', p.id); };
