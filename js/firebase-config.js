@@ -11,7 +11,14 @@
 // También puedes pegar la configuración desde Ajustes > Nube sin tocar código.
 // =====================================================================
 
-export const firebaseConfig = null;
+export const firebaseConfig = {
+  apiKey: "AIzaSyD5lMrpvFK4zEZLYZE3C8kuckZIgSXWTKc",
+  authDomain: "dolce-vida.firebaseapp.com",
+  projectId: "dolce-vida",
+  storageBucket: "dolce-vida.firebasestorage.app",
+  messagingSenderId: "886389137323",
+  appId: "1:886389137323:web:60d886d356e73d7b0f7cee"
+};
 /* Ejemplo:
 export const firebaseConfig = {
   apiKey: "AIza...",
