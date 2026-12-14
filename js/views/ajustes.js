@@ -13,7 +13,7 @@ import { abrirDetalleInsumo } from './stock.js';
 import { abrirDetalleReceta } from './recetas.js';
 import { aplicarTema } from '../tema.js';
 
-const VERSION_APP = '2.3.0';
+const VERSION_APP = '2.3.1';
 
 // Abre Canva con un diseño en blanco de la medida exacta (1588 × 2246 px)
 export const CANVA_PLANTILLA = 'https://www.canva.com/design?create=true&width=1588&height=2246&units=px';

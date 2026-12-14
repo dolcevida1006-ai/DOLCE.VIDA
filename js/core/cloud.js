@@ -48,7 +48,10 @@ export async function iniciarNube() {
   auth = au.initializeAuth(fbApp, { persistence: [au.indexedDBLocalPersistence, au.browserLocalPersistence] });
   auth.languageCode = 'es';
   try {
-    db = fs.initializeFirestore(fbApp, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
+    db = fs.initializeFirestore(fbApp, {
+      localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+      experimentalAutoDetectLongPolling: true, // algunas redes de datos móviles bloquean la conexión continua
+    });
   } catch {
     db = fs.getFirestore(fbApp);
   }

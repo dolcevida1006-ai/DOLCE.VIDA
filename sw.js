@@ -1,7 +1,8 @@
 // Service worker de Dolce.vida
-// Estrategia: "red primero" para archivos propios (siempre la versión más nueva
-// si hay internet) y caché como respaldo para abrir sin conexión.
-const CACHE = 'dolcevida-v2.3.0';
+// Estrategia: "caché primero". La app abre al instante aunque la señal sea mala;
+// cada versión nueva se descarga completa en segundo plano y se usa al terminar.
+// IMPORTANTE: cambia CACHE en cada versión que subas, o los teléfonos no se enteran.
+const CACHE = 'dolcevida-v2.3.1';
 const BASE = [
   './', 'index.html', 'css/app.css', 'manifest.json',
   'img/logo-600.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png',
@@ -16,12 +17,20 @@ const BASE = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));
+  // cache: 'reload' evita copias viejas del navegador al bajar la versión nueva
+  e.waitUntil(caches.open(CACHE)
+    .then(c => Promise.all(BASE.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(u); return c.put(u, r); }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+const guardar = (req, res) => {
+  if (res.ok || res.type === 'opaque') { const copia = res.clone(); caches.open(CACHE).then(c => c.put(req, copia)); }
+  return res;
+};
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -33,21 +42,11 @@ self.addEventListener('fetch', (e) => {
   const propio = url.origin === location.origin;
   const cdn = /fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|gstatic\.com\/firebasejs/.test(url.href);
   if (!propio && !cdn) return;
+  // sw.js nunca se sirve de la caché
+  if (propio && url.pathname.endsWith('/sw.js')) return;
 
-  if (propio) {
-    e.respondWith(
-      fetch(req).then(res => {
-        if (res.ok) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(req, copia)); }
-        return res;
-      }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
-    );
-  } else {
-    // Librerías externas con versión fija: caché primero
-    e.respondWith(
-      caches.match(req).then(r => r || fetch(req).then(res => {
-        if (res.ok || res.type === 'opaque') { const copia = res.clone(); caches.open(CACHE).then(c => c.put(req, copia)); }
-        return res;
-      }))
-    );
-  }
+  e.respondWith(
+    caches.match(req, { ignoreSearch: propio }).then(r => r || fetch(req).then(res => guardar(req, res)))
+      .catch(() => req.mode === 'navigate' ? caches.match('index.html') : Response.error())
+  );
 });

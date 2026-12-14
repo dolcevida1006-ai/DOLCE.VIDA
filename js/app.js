@@ -141,5 +141,18 @@ arrancarNube({
 
 // Service worker: la app abre sin internet y carga al instante
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e)));
+  const habiaControl = !!navigator.serviceWorker.controller;
+  const inicio = Date.now();
+  let recargar = false;
+  // Versión nueva lista: recarga sola al abrir o al volver a la app, nunca mientras escribes
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!habiaControl) return;
+    if (Date.now() - inicio < 8000) location.reload(); else recargar = true;
+  });
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (recargar) location.reload(); else reg.update().catch(() => {});
+    });
+  }).catch(e => console.warn('SW', e)));
 }
