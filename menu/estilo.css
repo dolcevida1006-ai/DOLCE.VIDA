@@ -122,3 +122,5 @@ details { margin-top: 10px; } summary { cursor: pointer; font-weight: 600; font-
 @media (min-width: 900px) { #novedad { bottom: 100px; } }
 .mia .fila { flex-wrap: wrap; } .mia .fila .btn { flex: 1 1 140px; }
 #carga.cerrada { padding: 24px; text-align: center; gap: 18px; } .cerrada [data-carga] { max-width: 30ch; line-height: 1.55; font-size: 1rem; } .cerrada [data-carga] b { display: block; font: 600 1.6rem/1.2 var(--serif); margin-bottom: 8px; }
+
+.ya-cerradas { border-top: 1px solid var(--linea); padding-top: 16px; margin-top: 4px; } details.mia { padding: 0; } details.mia > summary { padding: 14px 0; cursor: pointer; } details.mia > summary small { display: block; color: var(--suave); font-weight: 400; padding-left: 18px; } details.mia[open] { padding-bottom: 18px; }

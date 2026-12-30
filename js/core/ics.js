@@ -1,7 +1,7 @@
 // Recordatorios en el Calendario del iPhone (archivo .ics).
 // iOS no deja que una app web programe avisos con la app cerrada sin un
 // servidor; el Calendario sí avisa siempre, aunque no haya internet.
-import { hora12 } from './format.js';
+import { cuandoLlega, enlaceMapa, entregaDe, aDonde } from './entrega.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const escapar = (t) => String(t ?? '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (m) => `\\${m}`);
@@ -29,8 +29,8 @@ const plegar = (linea) => {
 
 export function eventoPedido(p, negocio = 'Dolce.vida') {
   const productos = (p.items || []).map(it => `${it.cantidad} × ${it.nombre}${it.presentacion ? ` (${it.presentacion})` : ''}`).join('\n');
-  const pagado = (p.pagos || []).reduce((a, x) => a + x.monto, 0);
-  const desc = [productos, '', `Total: $${p.total}`, pagado < p.total ? `Por cobrar: $${p.total - pagado}` : 'Pagado', p.notas ? `Notas: ${p.notas}` : ''].filter(x => x !== '').join('\n');
+  const e = entregaDe(p), pagado = (p.pagos || []).reduce((a, x) => a + x.monto, 0);
+  const desc = [productos, '', `Total: $${p.total}`, pagado < p.total ? `Por cobrar: $${p.total - pagado}` : 'Pagado', aDonde(e), e.ref ? `Referencias: ${e.ref}` : '', e.modo === 'domicilio' ? enlaceMapa(e) : '', e.notas ? `Notas: ${e.notas}` : ''].filter(x => x !== '').join('\n');
   const ahora = new Date();
   const stamp = `${ahora.getUTCFullYear()}${pad(ahora.getUTCMonth() + 1)}${pad(ahora.getUTCDate())}T${pad(ahora.getUTCHours())}${pad(ahora.getUTCMinutes())}00Z`;
   return [
@@ -39,7 +39,8 @@ export function eventoPedido(p, negocio = 'Dolce.vida') {
     `DTSTAMP:${stamp}`,
     `DTSTART:${fechaHora(p.fecha, p.hora)}`,
     `DTEND:${sumarMinutos(p.fecha, p.hora, 30)}`,
-    plegar(`SUMMARY:${escapar(`🎂 Entregar a ${p.cliente}${p.hora ? ` · ${hora12(p.hora)}` : ''}`)}`),
+    plegar(`SUMMARY:${escapar(`🎂 Entregar a ${p.cliente}${cuandoLlega(p) ? ` · ${cuandoLlega(p)}` : ''}`)}`),
+    ...(e.modo === 'domicilio' && e.dir ? [plegar(`LOCATION:${escapar(e.dir)}`)] : []),
     plegar(`DESCRIPTION:${escapar(desc)}`),
     `CATEGORIES:${escapar(negocio)}`,
     // Avisos: el día anterior a las 6 pm (para hornear) y 2 horas antes de entregar

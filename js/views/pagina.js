@@ -8,6 +8,7 @@ import { abrePagina, ajustesPagina, cambiaClave, enlacePagina, enlacePrueba, gua
 import { icon } from '../ui/icons.js';
 import { abrirSheet, activarSegmentado, confirmar, copiarTexto, segmentado, toast, vibrar } from '../ui/ui.js';
 import { cabeceraVolver, activarVolver } from './comun.js';
+import { abrirMapa } from './mapa.js';
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const DETALLES = [['letrero', 'Letrero'], ['velas', 'Velas'], ['flores', 'Flores'], ['chispas', 'Perlas']];
@@ -81,8 +82,10 @@ function escucha(zona, alGuardar) {
       if (!i.checked && /^productos.*activo$/.test(r) && A.productos.filter(p => p.activo).length === 1) return no('Deja al menos un producto');
       if (!i.checked && r.startsWith('listones') && A.listones.filter(l => l.activo).length === 1) return no('Deja al menos un color');
       if (!i.checked && /^entrega\.(domicilio|recoger)$/.test(r) && !(r.endsWith('recoger') ? A.entrega.domicilio : A.entrega.recoger)) return no('Deja al menos una forma de entrega');
+      const deProducto = /^productos.*activo$/.test(r), q = deProducto && A.productos[Number(r.split('.')[1])], era = q && store.byId('recetas', q.receta);
       pon(r, i.checked); vibrar(6); const rs = graba();
-      if (rs.length && /^productos.*activo$/.test(r)) toast(`${rs[0].nombre.trim()} ${i.checked ? 'ya se muestra en la página y en el menú PDF' : 'ya no se muestra en la página ni en el menú PDF'}`);
+      if (rs.length && era) toast(`${era.nombre.trim()} ${i.checked ? 'está de vuelta en tu página y en tu recetario' : 'se pausó en tu página y en tu recetario'}`, { accion: { label: 'Deshacer', fn: () => { store.upsert('recetas', { ...store.byId('recetas', era.id), activa: era.activa !== false, enCatalogo: era.enCatalogo !== false }); A = ajustesPagina(); pintar(); } } });
+      else if (era && !i.checked) toast('Se apagó solo aquí: su receta también la usa otro producto de la página');
     } else {
       const n = i.type === 'number' || 'num' in i.dataset;
       if (n && i.value === '' && !/lote$/i.test(r)) return no('Escribe un número');
@@ -102,7 +105,7 @@ const VER = {
   productos: () => `${CATEGORIAS.map(c => {
     const l = A.productos.map((p, i) => [p, i]).filter(([p]) => p.cat === c.id);
     return l.length ? `<div class="seccion"><h2>${c.nombre}</h2></div><div class="tarjeta pag-lista">${l.map(([p, i]) => `<div class="pag-linea ${p.activo ? '' : 'apagado'}">
-      <button class="pag-prod" data-edita="${esc(p.id)}"><img src="${foto(p.modelo)}" alt="" loading="lazy" width="56" height="56"><span><b>${esc(p.nombre)}</b><small>${p.activo ? resumen(p) : 'No se muestra'}</small></span></button>
+      <button class="pag-prod" data-edita="${esc(p.id)}"><img src="${foto(p.modelo)}" alt="" loading="lazy" width="56" height="56"><span><b>${esc(p.nombre)}</b><small>${p.activo ? resumen(p) : store.byId('recetas', p.receta)?.activa === false ? 'Pausado' : 'No se muestra'}${store.byId('recetas', p.receta) ? '' : '. Sin receta ligada'}</small></span></button>
       ${sw(`productos.${i}.activo`, `Mostrar ${p.nombre}`)}</div>`).join('')}</div>` : '';
   }).join('')}<button class="btn btn-suave btn-bloque mt" data-nuevo>${icon('plus', { size: 18 })}Agregar producto</button>`,
 
@@ -314,16 +317,7 @@ function nuevoProducto() {
 // ---------------------------------------------------------------------
 // Ubicación de la pastelería
 // ---------------------------------------------------------------------
-async function ubicar() {
-  const sheet = abrirSheet({ alto: 'full', titulo: 'Tu pastelería', subtitulo: 'Mueve el mapa hasta que el punto quede en tu local', contenido: `<div class="pag-lienzo"><div data-lienzo></div><i class="pag-pin" aria-hidden="true">${icon('tienda', { size: 20 })}</i></div>`, pie: `<button class="btn btn-borde" data-yo>${icon('diana', { size: 18 })}Estoy aquí</button><button class="btn btn-primario" data-ok disabled>Guardar</button>`, onClose: () => mapa?.remove() });
-  const q = (s) => sheet.el.querySelector(s); let mapa = null;
-  try {
-    if (!document.querySelector('[data-leaflet]')) { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'menu/vendor/leaflet/leaflet.css'; c.dataset.leaflet = ''; const ya = new Promise((ok, mal) => { c.onload = ok; c.onerror = mal; }); document.head.append(c); await ya; }
-    const L = await import('../../menu/vendor/leaflet/leaflet-src.esm.js'); await new Promise(r => setTimeout(r, 400)); if (!q('[data-lienzo]')?.isConnected) return;
-    mapa = L.map(q('[data-lienzo]'), { center: [A.negocio.lat, A.negocio.lng], zoom: sinUbicar(A.negocio) ? 13 : 17, zoomControl: matchMedia('(min-width:900px)').matches }); mapa.attributionControl.setPrefix(false);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(mapa);
-  } catch (e) { console.error(e); sheet.cerrar(); toast('No se pudo abrir el mapa. Revisa tu conexión.', { tipo: 'error' }); return; }
-  q('[data-ok]').disabled = false;
-  q('[data-ok]').onclick = () => { const c = mapa.getCenter(); A.negocio.lat = c.lat; A.negocio.lng = c.lng; graba('Ubicación guardada'); sheet.cerrar(); };
-  q('[data-yo]').onclick = () => navigator.geolocation?.getCurrentPosition(p => mapa?.setView([p.coords.latitude, p.coords.longitude], 18), () => toast('No pude ver tu ubicación. Mueve el mapa.', { tipo: 'error' }), { enableHighAccuracy: true, timeout: 9000 });
+function ubicar() {
+  return abrirMapa({ titulo: 'Tu pastelería', subtitulo: 'Mueve el mapa hasta que el punto quede en tu local', centro: [A.negocio.lat, A.negocio.lng], zoom: sinUbicar(A.negocio) ? 13 : 17,
+    alElegir: (p) => { A.negocio.lat = p.lat; A.negocio.lng = p.lng; graba('Ubicación guardada'); } });
 }

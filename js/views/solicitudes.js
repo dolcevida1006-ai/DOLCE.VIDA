@@ -3,6 +3,7 @@ import { store } from '../core/store.js';
 import * as nube from '../core/cloud.js';
 import { dinero, esc, fechaAmigable, hoyISO, nuevoId } from '../core/format.js';
 import * as acc from '../core/actions.js';
+import { guardable, renglonEnvio } from '../core/entrega.js';
 import { leeNotas, revisaEnvio, revisaItem } from '../core/pagina.js';
 import { avisaDescartada, clientePorTelefono, guardaLugar, olvidaAviso, preciosPublicados } from '../core/conexion.js';
 import { icon } from '../ui/icons.js';
@@ -18,7 +19,7 @@ export function preparaSolicitud(s) {
     const base = { id: nuevoId('it'), nombre: corto(it.nombre, 80) || 'Producto', presentacion: corto(it.presentacion, 300), cantidad };
     const vieja = store.byId('recetas', it.recetaId), pres = vieja?.presentaciones?.find(p => p.id === it.presentacionId);
     if (pres) return { ...base, recetaId: vieja.id, presentacionId: pres.id, nombre: vieja.nombre, presentacion: pres.nombre, precio: pres.precio, dijo };
-    if (it.presentacionId === 'envio') { const e = revisaEnvio(A, n); return { ...base, libre: true, cargo: true, recetaId: '', nombre: 'Envío a domicilio', presentacion: e.km == null ? '' : `${e.km} km aprox.`, precio: e.precio, dijo }; }
+    if (it.presentacionId === 'envio') { const e = revisaEnvio(A, n); n.km = e.km; return { ...renglonEnvio(e, 0, base), precio: e.precio, dijo }; }
     const v = revisaItem(A, it), r = v.producto?.receta ? store.byId('recetas', v.producto.receta) : null, x = { ...base, libre: true, recetaId: r ? r.id : '', precio: v.precio, dijo };
     if (v.producto) x.nombre = v.producto.nombre;
     if (r && v.precio != null) {
@@ -29,10 +30,10 @@ export function preparaSolicitud(s) {
   });
   return { n, renglones };
 }
-/** Notas del pedido: lo útil para entregar, sin repetir la hora si ya es exacta */
+/** Notas del pedido: el lugar y el horario van aparte, en la entrega */
 function notasPedido(s, n) {
   if (!n.deLaPagina) return corto(s.notas, 500);
-  return [n.ocasion && `Ocasión: ${n.ocasion}`, n.hora && !/m\.?$/i.test(n.hora) && `Horario: ${n.hora}`, n.recoge ? 'Pasa a recoger' : n.entrega && `Entrega: ${n.entrega}`, n.mapa, n.ref && `Ref: ${n.ref}`, n.notas, `Folio ${n.folio}`].filter(Boolean).join('\n');
+  return [n.ocasion && `Ocasión: ${n.ocasion}`, n.notas].filter(Boolean).join('\n');
 }
 
 
@@ -71,7 +72,7 @@ function aceptar(s, d, c) {
   const p = acc.guardarPedido({
     cliente: cliente ? cliente.nombre : corto(s.nombre, 80), clienteId: cliente?.id, items: d.renglones.map(({ dijo, tocado, ...it }) => it),
     fecha: /^\d{4}-\d\d-\d\d$/.test(s.fecha) ? s.fecha : hoyISO(), hora: d.n.h24 || '12:00',
-    notas: [otro && `Pidió: ${corto(s.nombre, 80)}`, notasPedido(s, d.n)].filter(Boolean).join('\n'), estado: 'Cotización', solicitudId: s.id, solicitado: s.creado,
+    notas: [otro && `Pidió: ${corto(s.nombre, 80)}`, notasPedido(s, d.n)].filter(Boolean).join('\n'), ...(d.n.deLaPagina ? { folio: d.n.folio, entrega: guardable({ modo: d.n.recoge ? 'recoger' : 'domicilio', dir: d.n.entrega, ref: d.n.ref, lat: d.n.lat, lng: d.n.lng, km: d.n.km, horario: /m\.?$/i.test(d.n.hora) ? '' : d.n.hora }) } : {}), estado: 'Cotización', solicitudId: s.id, solicitado: s.creado,
   }, { telefono: corto(s.telefono, 20) });
   if (!d.n.recoge && d.n.entrega) guardaLugar(p.clienteId, { dir: d.n.entrega, ref: d.n.ref, lat: d.n.lat, lng: d.n.lng });
   // WhatsApp se abre antes de esperar a la nube: iPhone bloquea ventanas que no salen directo del toque

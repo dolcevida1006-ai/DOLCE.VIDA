@@ -14,7 +14,7 @@ const ui = { tab: 'proximos', busqueda: '', mes: hoyISO().slice(0, 7), dia: hoyI
 function coincide(p, q) {
   if (!q) return true;
   const t = normalizarTexto(q);
-  return normalizarTexto(p.cliente).includes(t) || (p.items || []).some(it => normalizarTexto(it.nombre).includes(t)) || normalizarTexto(p.notas).includes(t);
+  return normalizarTexto(p.cliente).includes(t) || (p.items || []).some(it => normalizarTexto(it.nombre).includes(t)) || normalizarTexto(`${p.notas || ''} ${p.entrega?.dir || ''} ${p.folio || ''}`).includes(t);
 }
 
 function agrupar(lista, clave) {

@@ -1,10 +1,11 @@
 // Piezas compartidas entre vistas: cabeceras, tarjetas de pedido y su detalle.
 import { store } from '../core/store.js';
-import { dinero, esc, fechaAmigable, fechaLarga, hora12, relativo } from '../core/format.js';
+import { dinero, esc, fechaAmigable, fechaLarga, relativo } from '../core/format.js';
 import { costoPedido, pagadoPedido, saldoPedido, momentoPedido, simularStock, pedidosActivos } from '../core/calc.js';
+import { aDonde, comoLlegar, cuandoLlega, enlaceMapa, entregaDe } from '../core/entrega.js';
 import * as acc from '../core/actions.js';
 import { icon, destello } from '../ui/icons.js';
-import { abrirSheet, anillo, colorNivel, confeti, confirmar, hacerDeslizable, toast, vibrar } from '../ui/ui.js';
+import { abrirSheet, anillo, colorNivel, confeti, confirmar, copiarTexto, hacerDeslizable, toast, vibrar } from '../ui/ui.js';
 import { abrirWhatsApp, abrirCotizacion, textoPedido } from './cotizacion.js';
 import { abrirEtiquetas } from './etiquetas.js';
 import { abrirEnCalendario, calendario } from '../core/ics.js';
@@ -72,7 +73,7 @@ export function urgencia(p) {
 export function tarjetaPedido(p, sim = null, i = 0) {
   const u = urgencia(p);
   const info = sim?.porPedido.get(p.id);
-  const saldo = saldoPedido(p);
+  const saldo = saldoPedido(p), lugar = entregaDe(p);
   const activo = ['Pendiente', 'Preparado'].includes(p.estado);
   const izquierda = p.estado === 'Cotización' ? `<div class="swipe-izq"><button class="swipe-accion verde" data-accion="aprobado" data-id="${esc(p.id)}">${icon('check')}Aprobado</button></div>` : activo ? `
     <div class="swipe-izq">
@@ -90,7 +91,8 @@ export function tarjetaPedido(p, sim = null, i = 0) {
       <div class="pedido-cab">
         <div>
           <div class="pedido-cliente">${esc(p.cliente)}</div>
-          <div class="pedido-cuando">${icon('calendario', { size: 14 })}${fechaAmigable(p.fecha)}${p.hora ? ` · ${hora12(p.hora)}` : ''}</div>
+          <div class="pedido-cuando">${icon('calendario', { size: 14 })}${fechaAmigable(p.fecha)}${cuandoLlega(p) ? ` · ${esc(cuandoLlega(p))}` : ''}</div>
+          ${lugar.modo ? `<div class="pedido-cuando pedido-lugar">${icon(lugar.modo === 'recoger' ? 'tienda' : 'diana', { size: 14 })}<span>${esc(aDonde(lugar))}</span></div>` : ''}
         </div>
         ${u.chip || etiquetaEstado(p.estado)}
       </div>
@@ -156,7 +158,7 @@ export function abrirDetallePedido(id) {
   const pintar = () => {
     const p = store.byId('pedidos', id);
     if (!p) { sheet.cerrar(); return; }
-    const cliente = store.byId('clientes', p.clienteId);
+    const cliente = store.byId('clientes', p.clienteId), lugar = entregaDe(p);
     const sim = simularStock(store.state);
     const info = sim.porPedido.get(p.id);
     const costo = costoPedido(p);
@@ -166,7 +168,7 @@ export function abrirDetallePedido(id) {
     const idx = flujo.indexOf(p.estado);
     sheet.el.querySelector('[data-t]').innerHTML = esc(p.cliente);
     sheet.cuerpo.querySelector('[data-c]').innerHTML = `
-      <p class="muted" style="margin-top:-6px">${icon('calendario', { size: 15 })} ${esc(fechaLarga(p.fecha))}${p.hora ? ` · ${hora12(p.hora)}` : ''}</p>
+      <p class="muted" style="margin-top:-6px">${icon('calendario', { size: 15 })} ${esc(fechaLarga(p.fecha))}${cuandoLlega(p) ? ` · ${esc(cuandoLlega(p))}` : ''}</p>
 
       ${p.estado === 'Cotización' ? `
         <div class="aviso rosa mt">${icon('brillo')}<div><b>Es una cotización</b>Cuando el cliente te confirme, márcala como aprobada y pasa a tus próximos pedidos.
@@ -188,6 +190,11 @@ export function abrirDetallePedido(id) {
         <div class="flex entre"><span class="muted">Total</span><b class="grande">${dinero(p.total)}</b></div>
         <div class="flex entre mt"><span class="muted">Ganancia estimada</span><b class="${p.total - costo >= 0 ? 'ganancia' : 'perdida'}">${dinero(p.total - costo)} (${p.total > 0 ? Math.round(((p.total - costo) / p.total) * 100) : 0}%)</b></div>
       </div>
+
+      ${lugar.modo ? `<div class="seccion"><h2>Entrega</h2></div>
+      <div class="tarjeta pedido-entrega" style="box-shadow:none;background:var(--tarjeta-2)"><b>${esc(lugar.modo === 'recoger' ? 'Pasa a recoger' : lugar.dir || (lugar.lat ? 'Punto marcado en el mapa' : 'A domicilio, falta la dirección'))}</b>
+        ${lugar.modo === 'domicilio' ? `${lugar.ref ? `<p>${esc(lugar.ref)}</p>` : ''}${lugar.km != null ? `<p class="muted">A ${esc(lugar.km)} km aprox.</p>` : ''}
+        ${comoLlegar(lugar) ? `<div class="flex mt"><a class="btn btn-suave btn-chico" href="${esc(comoLlegar(lugar))}" target="_blank" rel="noopener">${icon('diana', { size: 16 })}Cómo llegar</a><button class="btn btn-borde btn-chico" data-copia-dir>${icon('copiar', { size: 16 })}Copiar</button></div>` : ''}` : ''}</div>` : ''}
 
       <div class="seccion"><h2>Pagos</h2>${saldo > 0.009 ? `<span class="etiqueta rojo">Resta ${dinero(saldo)}</span>` : '<span class="etiqueta verde">Pagado</span>'}</div>
       <div class="tarjeta" style="box-shadow:none;background:var(--tarjeta-2)">
@@ -212,8 +219,8 @@ export function abrirDetallePedido(id) {
           <button class="btn btn-borde btn-chico" data-ir="#/stock/super">Ver lista del súper</button></div></div>`
         : `<div class="aviso verde">${icon('check')}<div><b>Tienes todo</b>Los insumos para este pedido ya están apartados.</div></div>`}` : ''}
 
-      ${p.notas ? `<div class="seccion"><h2>Notas</h2></div><div class="aviso rosa">${icon('pedidos')}<div style="white-space:pre-line">${esc(p.notas).replace(/https:\/\/maps\.google\.com\/\?q=-?[\d.]+,-?[\d.]+/g, u => `<a href="${u}" target="_blank" rel="noopener"><b>Ver en el mapa</b></a>`)}</div></div>` : ''}
-      ${p.solicitudId ? `<p class="tenue" style="font-size:.8rem;margin-top:8px">Llegó de tu página. Tu cliente ve ahí cada cambio de estado, precio o fecha.</p>` : ''}
+      ${lugar.notas ? `<div class="seccion"><h2>Notas</h2></div><div class="aviso rosa">${icon('pedidos')}<div style="white-space:pre-line">${esc(lugar.notas)}</div></div>` : ''}
+      ${p.solicitudId ? `<p class="tenue" style="font-size:.8rem;margin-top:8px">Llegó de tu página${lugar.folio ? `, folio ${esc(lugar.folio)}` : ''}. Tu cliente ve ahí cada cambio de estado, precio o fecha.</p>` : ''}
 
       <div class="seccion"><h2>Acciones</h2></div>
       <div class="rejilla" style="grid-template-columns:1fr 1fr">
@@ -253,6 +260,7 @@ export function abrirDetallePedido(id) {
     });
     c.querySelectorAll('[data-borrar-pago]').forEach(b => b.onclick = () => acc.eliminarPago(p.id, b.dataset.borrarPago));
     c.querySelector('[data-wa]').onclick = () => abrirWhatsApp(cliente?.telefono, textoPedido(p, { tipo: p.estado === 'Cotización' ? 'cotizacion' : 'recordatorio' }));
+    c.querySelector('[data-copia-dir]')?.addEventListener('click', async () => { await copiarTexto([lugar.dir, lugar.ref, enlaceMapa(lugar)].filter(Boolean).join('\n')); toast('Dirección copiada'); });
     c.querySelector('[data-pdf]').onclick = () => abrirCotizacion(p);
     c.querySelector('[data-etiquetas]').onclick = () => abrirEtiquetas(p);
     c.querySelector('[data-calendario]').onclick = () => {

@@ -3,6 +3,7 @@ import { dinero, esc, normalizarTexto } from '../core/format.js';
 import { costoReceta, costoPresentacion, costoPorPorcion, lotesPosibles, margenDe, mapa, precioSugerido } from '../core/calc.js';
 import { formatear } from '../core/units.js';
 import * as acc from '../core/actions.js';
+import { enPagina } from '../core/conexion.js';
 import { icon, destello } from '../ui/icons.js';
 import { abrirSheet, barra, comprimirImagen, confirmar, toast, vacio, vibrar } from '../ui/ui.js';
 import { cabecera, ir } from './comun.js';
@@ -101,7 +102,7 @@ export function abrirDetalleReceta(id) {
     c.querySelector('[data-activa]').onclick = () => {
       const activa = r.activa === false;
       acc.guardarReceta({ ...r, activa });
-      toast(activa ? `${r.nombre} está de vuelta` : `${r.nombre} pausado`, { accion: { label: 'Deshacer', fn: () => acc.guardarReceta({ ...store.byId('recetas', r.id), activa: !activa }) } });
+      toast(`${r.nombre.trim()} ${activa ? 'está de vuelta' : 'se pausó'}${enPagina(r) ? `${activa ? '' : ','} también en tu página` : ''}`, { accion: { label: 'Deshacer', fn: () => acc.guardarReceta({ ...store.byId('recetas', r.id), activa: !activa }) } });
     };
     c.querySelector('[data-cocinar]').onclick = () => { sheet.cerrar(); ir(`#/cocina/${encodeURIComponent(r.id)}?x=${escala}`); };
     c.querySelector('[data-editar]').onclick = () => { sheet.cerrar(); ir(`#/receta/${encodeURIComponent(r.id)}`); };

@@ -7,11 +7,13 @@ import { store } from './store.js';
 import * as nube from './cloud.js';
 import { normalizarTexto } from './format.js';
 import { pagadoPedido } from './calc.js';
+import { entregaDe } from './entrega.js';
 import { DOC_ACCESO, DOC_PAGINA, huella, huellaClave, leeNotas, limpia, versionPublica } from './pagina.js';
 
 /** ¿Se le ofrece a los clientes? Es la misma respuesta para el PDF, la página y el catálogo */
 export const seVende = (r) => r.activa !== false && r.enCatalogo !== false;
-const sinAcento = (t) => normalizarTexto(t).replace(/^(pastel|pan) (de )?/, '');
+/** El mismo producto escrito de otra forma: "Cupcakes de chocolate" y "Cupcake de Chocolate" */
+const raiz = (t) => normalizarTexto(t).replace(/[^a-z0-9ñ]+/g, ' ').trim().replace(/^(pastel|pasteles|pan|panes) (?=.)/, '').split(' ').filter(x => !['de', 'del', 'la', 'el', 'las', 'los', 'con', 'y', 'al'].includes(x)).map(x => (x.length > 3 ? x.replace(/e?s?$/, '') : x)).join('');
 
 // ---------------------------------------------------------------------
 // Página ↔ recetas
@@ -19,7 +21,7 @@ const sinAcento = (t) => normalizarTexto(t).replace(/^(pastel|pan) (de )?/, '');
 function ligada(p) {
   const recetas = store.get('recetas'); if (p.receta === 'no') return null;
   const n = normalizarTexto(p.nombre);
-  return recetas.find(r => String(r.id) === p.receta) || recetas.find(x => normalizarTexto(x.nombre) === n) || recetas.find(x => sinAcento(x.nombre) === sinAcento(p.nombre)) || null;
+  return recetas.find(r => String(r.id) === p.receta) || recetas.find(x => normalizarTexto(x.nombre) === n) || recetas.find(x => raiz(x.nombre) && raiz(x.nombre) === raiz(p.nombre)) || null;
 }
 /** Ajustes de la página, con cada producto ligado a su receta. "activo" ya considera si la receta se vende */
 export function ajustesPagina() {
@@ -48,6 +50,9 @@ export function preciosPublicados() {
   const a = limpia(d); a.productos.forEach(p => { const r = b.productos.find(x => x.id === p.id)?.receta; if (r) p.receta = r; }); return a;
 }
 
+/** ¿Esta receta está en la página? */
+export const enPagina = (r) => !!(store.ajustes.pagina || paginaPublicada()) && ajustesPagina().productos.some(p => p.receta === String(r.id));
+
 /** Presentación de la receta que corresponde a cada forma de venta de la página */
 const FORMAS = [['entero', 'precio', (r) => Number(r.rinde)], ['pza', 'precio', () => 1], ['pza', 'precioLote', (r, p) => p.pza?.lote]];
 const presentacion = (r, p, forma) => (r.presentaciones || []).find(x => Number(x.porciones) === forma[2](r, p));
@@ -66,7 +71,7 @@ export function guardaPagina(nueva) {
     const sola = A.productos.filter(x => ligada(x) === r).length === 1;
     if (!era || era.receta !== String(r.id)) { if (!vende) p.activo = true; continue; } // se acaba de ligar: manda la receta
     if (p.activo !== vende) {
-      if (p.activo) { const x = toca(r); x.enCatalogo = true; x.activa = true; } else if (sola) { toca(r).enCatalogo = false; p.activo = true; }
+      if (p.activo) { const x = toca(r); x.enCatalogo = true; x.activa = true; } else if (sola) { toca(r).activa = false; p.activo = true; }
     } else if (!vende) p.activo = sola || (suyo?.activo ?? true); // apagado por la receta: su propio interruptor no cambia
     for (const f of FORMAS) {
       const a = era[f[0]]?.[f[1]], b = p[f[0]]?.[f[1]], pr = presentacion(r, p, f);
@@ -81,24 +86,25 @@ export function guardaPagina(nueva) {
 }
 
 /** Productos que se apagaron en la página antes de que todo estuviera unido: también salen del PDF */
+const UNIDA = 2; // sube cuando cambia la forma de ligar
 function unir() {
-  if (store.ajustes.paginaUnida || !store.get('recetas').length) return;
+  if (store.ajustes.paginaUnida === UNIDA || !store.get('recetas').length) return;
   if (store.ajustes.pagina) {
     const a = limpia(store.ajustes.pagina), l = [];
     for (const p of a.productos) { const r = ligada(p); if (r && !p.activo && a.productos.filter(x => ligada(x) === r).length === 1) { p.activo = true; if (seVende(r)) l.push({ ...structuredClone(r), enCatalogo: false }); } }
-    store.setAjustes({ pagina: a, paginaUnida: true });
+    store.setAjustes({ pagina: a, paginaUnida: UNIDA });
     if (l.length) store.upsertMuchos('recetas', l);
-  } else store.setAjustes({ paginaUnida: true });
+  } else store.setAjustes({ paginaUnida: UNIDA });
 }
 
 // ---------------------------------------------------------------------
 // Lo publicado se pone al día solo cuando algo deja de venderse o regresa
 // ---------------------------------------------------------------------
 let avisa = () => {};
-async function publicaVisibles() {
+async function publicaVisibles({ soloQuita = false } = {}) {
   const pub = paginaPublicada(); if (!store.nubeActiva || !pub?.datos) return;
   const hoy = ajustesPagina(), datos = structuredClone(pub.datos); let cambio = false;
-  for (const p of datos.productos || []) { const x = hoy.productos.find(y => y.id === p.id), v = x ? x.activo : false; if (p.activo !== v) { p.activo = v; cambio = true; } }
+  for (const p of datos.productos || []) { const x = hoy.productos.find(y => y.id === p.id), v = x ? x.activo : false; if (p.activo !== v && !(soloQuita && v)) { p.activo = v; cambio = true; } }
   if (!cambio) return;
   if (!datos.productos.some(p => p.activo)) { avisa('Tu página necesita al menos un producto. Se quedó como estaba.', { tipo: 'error' }); return; }
   const limpio = versionPublica(datos);
@@ -147,9 +153,9 @@ export function programa() {
 // ---------------------------------------------------------------------
 export const DOC_ESTADO = 'seguimiento';
 export function paraCliente(p) {
-  const pct = store.ajustes.anticipoPct ?? 50;
+  const pct = store.ajustes.anticipoPct ?? 50, e = entregaDe(p);
   return {
-    folio: leeNotas(p.notas).folio, estado: p.estado, fecha: p.fecha, hora: p.hora || '', total: Number(p.total) || 0, pagado: pagadoPedido(p),
+    folio: e.folio, estado: p.estado, fecha: p.fecha, hora: e.horario || p.hora || '', total: Number(p.total) || 0, pagado: pagadoPedido(p),
     anticipo: p.estado === 'Cotización' && pct > 0 ? Math.min(p.total, Math.ceil(p.total * pct / 100 / 10) * 10) : 0,
     items: (p.items || []).map(it => ({ nombre: it.nombre, presentacion: String(it.presentacion || '').slice(0, 160), cantidad: it.cantidad, precio: Number(it.precio) || 0 })),
   };
@@ -178,11 +184,11 @@ const cerca = (a, b) => a.lat && b.lat ? Math.hypot(a.lat - b.lat, a.lng - b.lng
 export function guardaLugar(clienteId, l) {
   const c = store.byId('clientes', clienteId); if (!c || !l?.dir) return;
   const d = structuredClone(c.direcciones || []), ya = d.find(x => cerca(x, l));
-  if (ya) Object.assign(ya, { dir: l.dir, ref: l.ref || ya.ref || '', n: (ya.n || 1) + 1, ultima: Date.now() }); else d.push({ dir: l.dir, ref: l.ref || '', ...(l.lat ? { lat: l.lat, lng: l.lng } : {}), n: 1, ultima: Date.now() });
+  if (ya) Object.assign(ya, { dir: l.dir, ref: l.ref || ya.ref || '', n: (ya.n || 1) + 1, ultima: Date.now() }, l.lat ? { lat: l.lat, lng: l.lng } : {}); else d.push({ dir: l.dir, ref: l.ref || '', ...(l.lat ? { lat: l.lat, lng: l.lng } : {}), n: 1, ultima: Date.now() });
   store.upsert('clientes', { ...c, direcciones: d.sort((a, b) => b.n - a.n || b.ultima - a.ultima).slice(0, 8) });
 }
 
-let puesta = false;
+let puesta = false, repasada = false;
 export function iniciarConexion(aviso) {
   avisa = aviso; if (puesta) return; puesta = true; foto(); recuerdaPedidos();
   const llego = new Set();
@@ -190,7 +196,8 @@ export function iniciarConexion(aviso) {
     if (m.tipo === 'reset') { foto(); recuerdaPedidos(); return; }
     if (m.tipo === 'remoto') { // lo que hizo otro teléfono ya lo publicó ese teléfono
       if (m.col === 'recetas') { if (!porVer.size) foto(); llego.add('r'); } if (m.col === 'ajustes') llego.add('a'); if (m.col === 'pedidos') recuerdaPedidos();
-      if (llego.size === 2 && !store.ajustes.paginaUnida) setTimeout(unir, 0);
+      if (llego.size === 2 && store.ajustes.paginaUnida !== UNIDA) setTimeout(unir, 0);
+      if (llego.size === 2 && !repasada) { repasada = true; setTimeout(() => { if (navigator.onLine && store.get('recetas').length) publicaVisibles({ soloQuita: true }).catch(console.error); }, 5000); } // algo pausado que la página aún ofrezca
       return;
     }
     if (m.col === 'recetas') alCambiarRecetas(); else if (m.col === 'pedidos') alCambiarPedido(m);

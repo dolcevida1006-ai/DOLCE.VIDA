@@ -421,7 +421,7 @@ function verCajita() { const libre = st.paso !== 'entrega'; hoja(st.pedidos.map(
 let tMias;
 /** Mis cotizaciones: mientras está abierta pregunta sola si algo cambió */
 function verMias() {
-  if (st.ocupado) return; const pinta = () => { const ab = $$('#hoja details').map(d => d.open), y = $('.hoja')?.scrollTop || 0; hoja(Mias.lista(esc) + '<button class="enlace" data-a="privacidad">Cómo cuidamos tus datos</button>', 'Mis cotizaciones'); $$('#hoja details').forEach((d, i) => { d.open = !!ab[i]; }); $('.hoja').dataset.mias = 1; $('.hoja').scrollTop = y; };
+  if (st.ocupado) return; const pinta = () => { const ab = $$('#hoja details').map(d => d.open), y = $('.hoja')?.scrollTop || 0; hoja(Mias.lista(esc) + '<button class="enlace" data-a="privacidad">Cómo cuidamos tus datos</button>', 'Mis cotizaciones'); $$('#hoja details').forEach((d, i) => { if (i < ab.length) d.open = ab[i]; }); $('.hoja').dataset.mias = 1; $('.hoja').scrollTop = y; };
   pinta(); Mias.yaVistas(); pintaBarra(); const abierta = () => !$('#hoja').hidden && $('.hoja')?.dataset.mias;
   const otra = async () => { const c = await Mias.refresca(); if (!abierta()) return; if (c) { pinta(); Mias.yaVistas(); pintaBarra(); suena('campana'); } };
   otra(); clearInterval(tMias); tMias = setInterval(() => { if (!abierta()) return clearInterval(tMias); if (document.visibilityState === 'visible') otra(); }, 20000);

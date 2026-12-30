@@ -198,7 +198,7 @@ export function eliminarPedido(id) {
 
 export function duplicarPedido(id) {
   const p = clonar(store.byId('pedidos', id));
-  delete p.solicitudId; delete p.solicitado; // el pedido repetido ya no es aquella solicitud
+  delete p.solicitudId; delete p.solicitado; delete p.folio; // el pedido repetido ya no es aquella solicitud
   return {
     ...p,
     id: null,

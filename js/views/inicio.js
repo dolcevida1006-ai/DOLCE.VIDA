@@ -104,9 +104,9 @@ export default {
                 <span class="${x.faltante > 0 ? 'perdida' : 'muted'}" style="font-weight:800;font-size:.8rem">${x.faltante > 0 ? `Faltan ${formatear(x.faltante, x.insumo.familia)}` : `Libre: ${formatear(x.disponible, x.insumo.familia)}`}</span>
               </div>
               <div class="barra-multi">
-                ${x.segmentos.filter(sg => sg.cantidad > 0).map(sg => `<span style="width:${pct(sg.cantidad)}%;background:${colorPedido(sg.pedidoId)}" title="${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
+                ${x.segmentos.filter(sg => sg.cantidad > 0).map(sg => `<span style="width:${pct(sg.cantidad)}%;--c:${colorPedido(sg.pedidoId)}" class="rosca" title="${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
                 ${x.disponible > 0 ? `<span style="width:${pct(x.disponible)}%;background:var(--verde);opacity:.45"></span>` : ''}
-                ${x.segmentos.filter(sg => sg.falta > 1e-6).map(sg => `<span style="width:${pct(sg.falta)}%;background:repeating-linear-gradient(45deg,${colorPedido(sg.pedidoId)} 0 4px,#fff 4px 7px);box-shadow:inset 0 0 0 1.5px var(--rojo)" title="Falta para ${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
+                ${x.segmentos.filter(sg => sg.falta > 1e-6).map(sg => `<span style="width:${pct(sg.falta)}%;--c:${colorPedido(sg.pedidoId)}" class="rosca falta" title="Falta para ${esc(store.byId('pedidos', sg.pedidoId)?.cliente || '')}"></span>`).join('')}
               </div>
             </div>`;
           }).join('')}

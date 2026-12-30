@@ -1,8 +1,9 @@
 // Cotizaciones: hoja de papelería con plantillas de temporada, PDF, imagen y WhatsApp.
 import { store } from '../core/store.js';
 import { enlacePagina, paginaPublicada } from '../core/conexion.js';
-import { dinero, esc, fechaLarga, fechaLocal, hora12, hoyISO, telefonoWhatsApp } from '../core/format.js';
+import { dinero, esc, fechaLarga, fechaLocal, hoyISO, telefonoWhatsApp } from '../core/format.js';
 import { pagadoPedido, saldoPedido } from '../core/calc.js';
+import { cuandoLlega, enlaceMapa, entregaDe, esEnvio, textoLugar } from '../core/entrega.js';
 import { icon } from '../ui/icons.js';
 import { abrirSheet, cargarScript, descargarArchivo, toast } from '../ui/ui.js';
 import { DISENOS, foto as fotoFondo } from './disenosCotizacion.js';
@@ -23,7 +24,7 @@ const lineaItem = (it) => `${it.nombre}${it.presentacion && it.presentacion !== 
 export function textoPedido(p, { tipo = 'cotizacion' } = {}) {
   const negocio = store.ajustes.negocio || 'Dolce.vida';
   const lineas = (p.items || []).map(it => `• ${it.cantidad} × ${lineaItem(it)} — ${dinero(it.cantidad * it.precio)}`).join('\n');
-  const pagado = pagadoPedido(p);
+  const pagado = pagadoPedido(p), e = entregaDe(p);
   const cab = tipo === 'recordatorio'
     ? `¡Hola ${p.cliente}! 🎀 Te recordamos tu pedido de ${negocio}:`
     : `¡Hola ${p.cliente}! 🎀 Esta es tu cotización de ${negocio}:`;
@@ -32,8 +33,9 @@ export function textoPedido(p, { tipo = 'cotizacion' } = {}) {
     lineas, '',
     `*Total: ${dinero(p.total)}*`,
     pagado > 0 ? `Anticipo recibido: ${dinero(pagado)}\nResta: ${dinero(saldoPedido(p))}` : '',
-    `📅 Entrega: ${fechaLarga(p.fecha)}${p.hora ? `, ${hora12(p.hora)}` : ''}`,
-    p.notas ? `📝 ${p.notas}` : '',
+    `📅 Entrega: ${fechaLarga(p.fecha)}${cuandoLlega(p) ? `, ${cuandoLlega(p)}` : ''}`,
+    textoLugar(e) ? `📍 ${textoLugar(e)}` : '', e.modo === 'domicilio' ? enlaceMapa(e) : '', faltaEnvio(p),
+    e.notas ? `📝 ${e.notas}` : '', e.folio ? `Folio ${e.folio}` : '',
     pagado <= 0 && tipo === 'cotizacion' ? textoAnticipo(p.total) : '',
     p.solicitudId && paginaPublicada() ? `\nAquí puedes ver cómo va: ${enlacePagina()}?c=${p.solicitudId}` : '',
     '', '¡Gracias por tu preferencia! ✨',
@@ -269,13 +271,17 @@ function festón(color, fondo) {
   </svg>`;
 }
 
+/** Si va a domicilio y aún no tiene costo, el cliente debe saberlo */
+const faltaEnvio = (p) => (entregaDe(p).modo === 'domicilio' && !(p.items || []).some(esEnvio) ? 'El costo de envío se confirma aparte.' : '');
+/** Lugar y notas para la hoja: sin enlaces, que en papel no sirven */
+const notasHoja = (p) => { const e = entregaDe(p); return [textoLugar(e), faltaEnvio(p), e.notas].filter(Boolean).map(x => esc(x).replace(/\n/g, '<br>')).join('<br>'); };
 /** Datos del pedido listos para los acomodos de disenosCotizacion.js */
 function datosHoja(p, t, contacto) {
   const a = store.ajustes;
   const pagado = pagadoPedido(p);
   return {
     negocio: esc(a.negocio || 'Dolce.vida'), cliente: esc(p.cliente), folio: folio(p), emitida: esc(fechaLarga(hoyISO())),
-    entrega: esc(fechaLarga(p.fecha)), hora: p.hora ? esc(hora12(p.hora)) : '', notas: esc(p.notas || ''), contacto,
+    entrega: esc(fechaLarga(p.fecha)), hora: esc(cuandoLlega(p)), notas: notasHoja(p), contacto,
     total: dinero(p.total), pagado: pagado > 0 ? dinero(pagado) : '', saldo: dinero(saldoPedido(p)),
     condiciones: esc(a.condiciones || CONDICIONES_DEFAULT), saludo: esc(t.saludo || ''),
     items: (p.items || []).map(it => ({
@@ -336,7 +342,7 @@ export function htmlCotizacion(p, t) {
         <div style="text-align:right">
           <div style="font-size:13px;color:${t.suave}">Entrega</div>
           <div style="font-size:17px;font-weight:800">${esc(fechaLarga(p.fecha))}</div>
-          ${p.hora ? `<div style="font-size:15px;color:${t.suave}">${esc(hora12(p.hora))}</div>` : ''}
+          ${cuandoLlega(p) ? `<div style="font-size:15px;color:${t.suave}">${esc(cuandoLlega(p))}</div>` : ''}
         </div>
       </div>
 
@@ -345,7 +351,7 @@ export function htmlCotizacion(p, t) {
       <div style="display:flex;align-items:center;gap:30px;margin-top:34px">
         <div style="flex:1;font-size:14px;line-height:1.7;color:${t.suave}">
           ${pagado > 0 ? `<div>Anticipo recibido <b style="color:${t.tinta}">${dinero(pagado)}</b></div><div>Resta por pagar <b style="color:${t.tinta}">${dinero(saldoPedido(p))}</b></div>` : ''}
-          ${p.notas ? `<div style="margin-top:12px;padding:14px 16px;border-radius:16px;background:${t.imagen ? 'transparent' : t.papel};border:1px solid ${t.linea};color:${t.tinta}"><b>Notas.</b> ${esc(p.notas)}</div>` : ''}
+          ${notasHoja(p) ? `<div style="margin-top:12px;padding:14px 16px;border-radius:16px;background:${t.imagen ? 'transparent' : t.papel};border:1px solid ${t.linea};color:${t.tinta}"><b>Notas.</b> ${notasHoja(p)}</div>` : ''}
         </div>
         <div style="width:200px;height:200px;border-radius:50%;background:${t.sello};color:${t.selloTinta};display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-7deg);box-shadow:0 14px 30px rgba(0,0,0,.18);position:relative;flex:none">
           <div style="position:absolute;inset:10px;border-radius:50%;border:2px dashed ${t.selloTinta};opacity:.55"></div>
