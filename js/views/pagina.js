@@ -2,7 +2,7 @@
 // Los cambios se guardan como borrador al momento; nadie los ve hasta tocar "Publicar".
 import { store } from '../core/store.js';
 import * as nube from '../core/cloud.js';
-import { dinero, esc, fechaAmigable, isoLocal, hoyISO, nuevoId } from '../core/format.js';
+import { dinero, esc, fechaAmigable, isoLocal, hoyISO, nuevoId, telefonoCorto } from '../core/format.js';
 import { CATEGORIAS, DOC_PAGINA, FABRICA, LLAVE, MAX_LISTONES, MODELOS, envioPorKm, huella, limpia, sinUbicar } from '../core/pagina.js';
 import { abrePagina, ajustesPagina, cambiaClave, enlacePagina, enlacePrueba, guardaPagina, hayCambios, paginaAbierta, paginaPublicada, programa, publica, seVende } from '../core/conexion.js';
 import { icon } from '../ui/icons.js';
@@ -101,6 +101,11 @@ function escucha(zona, alGuardar) {
 // Pestañas
 // ---------------------------------------------------------------------
 const resumen = (p) => [p.entero && (p.entero.fijo ? `${esc(p.entero.fijo)} ${dinero(p.entero.precio)}` : `${p.entero.base} personas ${dinero(p.entero.precio)}`), p.pza && `${esc(p.pza.nombre)} ${dinero(p.pza.precio)}`].filter(Boolean).join(', ');
+const decoraciones = () => `<div class="tarjeta pag-lista">
+      ${DETALLES.map(([k, t]) => linea(t, precioChico(`detalles.${k}.precio`, t) + sw(`detalles.${k}.activo`, `Ofrecer ${t}`))).join('')}
+      ${linea('Segundo piso', precioChico('segundoPiso', 'segundo piso'), 'Se suma al precio por personas')}</div>`;
+const tarifas = () => { const e = A.entrega, km = Math.min(e.maxKm, Math.max(8, e.incluyeKm + 5)); return `<div class="tarjeta"><div class="pag-dos">${pesos('entrega.base', 'Envío mínimo')}${num('entrega.incluyeKm', 'Incluye hasta (km)')}${pesos('entrega.porKm', 'Cada km extra')}${num('entrega.maxKm', 'Más lejos se confirma (km)')}</div>
+      <p class="muted" style="font-size:.85rem">Por ejemplo, a ${km} km cobra ${dinero(envioPorKm(e, km))}.</p></div>`; };
 const VER = {
   productos: () => `${CATEGORIAS.map(c => {
     const l = A.productos.map((p, i) => [p, i]).filter(([p]) => p.cat === c.id);
@@ -109,16 +114,13 @@ const VER = {
       ${sw(`productos.${i}.activo`, `Mostrar ${p.nombre}`)}</div>`).join('')}</div>` : '';
   }).join('')}<button class="btn btn-suave btn-bloque mt" data-nuevo>${icon('plus', { size: 18 })}Agregar producto</button>`,
 
-  extras: () => `<div class="seccion"><h2>Detalles del pastel</h2></div><div class="tarjeta pag-lista">
-      ${DETALLES.map(([k, t]) => linea(t, precioChico(`detalles.${k}.precio`, t) + sw(`detalles.${k}.activo`, `Ofrecer ${t}`))).join('')}
-      ${linea('Segundo piso', precioChico('segundoPiso', 'segundo piso'), 'Se suma al precio por personas')}</div>
+  extras: () => `<div class="seccion"><h2>Detalles del pastel</h2></div>${decoraciones()}
     <div class="seccion"><h2>Color del listón</h2></div><div class="tarjeta pag-lista">${A.listones.map((l, i) => `<div class="pag-linea ${l.activo ? '' : 'apagado'}"><button class="pag-prod" data-liston="${i}"><i class="pag-color" style="background:${l.c}"></i><span><b>${esc(l.nombre)}</b></span></button>${sw(`listones.${i}.activo`, `Ofrecer listón ${l.nombre}`)}</div>`).join('')}</div>${A.listones.length < MAX_LISTONES ? `<button class="btn btn-suave btn-bloque mt" data-liston="nuevo">${icon('plus', { size: 18 })}Agregar color</button>` : ''}`,
 
   entrega: () => {
-    const e = A.entrega, km = Math.min(e.maxKm, Math.max(8, e.incluyeKm + 5));
+    const e = A.entrega;
     return `<div class="seccion"><h2>Cómo entregas</h2></div><div class="tarjeta pag-lista">${linea('A domicilio', sw('entrega.domicilio', 'Entregar a domicilio'))}${linea('Pasan a recoger', sw('entrega.recoger', 'Pasan a recoger'))}</div>
-    ${e.domicilio ? `<div class="seccion"><h2>Costo de envío</h2></div><div class="tarjeta"><div class="pag-dos">${pesos('entrega.base', 'Envío mínimo')}${num('entrega.incluyeKm', 'Incluye hasta (km)')}${pesos('entrega.porKm', 'Cada km extra')}${num('entrega.maxKm', 'Más lejos se confirma (km)')}</div>
-      <p class="muted" style="font-size:.85rem">Por ejemplo, a ${km} km cobra ${dinero(envioPorKm(e, km))}.</p></div>
+    ${e.domicilio ? `<div class="seccion"><h2>Costo de envío</h2></div>${tarifas()}
     <div class="seccion"><h2>Desde dónde sale</h2></div>
     <button class="tarjeta tocable pag-mapa" data-mapa>${icon('diana', { size: 24 })}<span><b>${sinUbicar(A.negocio) ? 'Marca tu pastelería en el mapa' : 'Ubicación guardada'}</b><small>${sinUbicar(A.negocio) ? 'Ahora está en el centro de Puebla' : 'Toca para moverla. Se publica solo aproximada, a unos 100 m.'}</small></span>${icon('derecha', { size: 18 })}</button>` : ''}`;
   },
@@ -138,6 +140,59 @@ const VER = {
 };
 
 // ---------------------------------------------------------------------
+// Tus datos: lo que hay que revisar antes de abrir la página, cada cosa editable ahí mismo
+// ---------------------------------------------------------------------
+const tel = () => store.ajustes.telefonoNegocio || '', pct = () => store.ajustes.anticipoPct ?? 50;
+const enteros = () => A.productos.map((p, i) => [p, i]).filter(([p]) => p.entero && !p.entero.fijo);
+const DATOS = [
+  { k: 'contacto', t: 'WhatsApp y anticipo', falta: () => !tel(), dice: () => (tel() ? `${tel()}, anticipo de ${pct()}%` : 'Falta tu número'), sub: 'Los usan tu página, las cotizaciones y el menú PDF',
+    ver: () => `<div class="tarjeta"><div class="campo"><label for="d-tel">WhatsApp del negocio</label><input id="d-tel" type="tel" inputmode="tel" placeholder="10 dígitos" value="${esc(tel())}"></div>
+      <div class="campo" style="margin:0"><label for="d-pct">Anticipo para apartar (%)</label><input id="d-pct" type="number" inputmode="numeric" min="0" max="100" step="5" value="${pct()}"></div></div>`,
+    cambia: (i) => { if (i.id === 'd-tel') { i.value = telefonoCorto(i.value); store.setAjustes({ telefonoNegocio: i.value }); } else if (i.id === 'd-pct') { i.value = Math.min(100, Math.max(0, Number(i.value) || 0)); store.setAjustes({ anticipoPct: Number(i.value) }); } } },
+  { k: 'lugar', t: 'Dónde está la pastelería', falta: () => A.entrega.domicilio && sinUbicar(A.negocio), dice: () => (sinUbicar(A.negocio) ? 'Falta marcarla en el mapa' : 'Marcada en el mapa'), abre: () => ubicar() },
+  { k: 'envio', t: 'Costo de envío', dice: () => `${dinero(A.entrega.base)} hasta ${A.entrega.incluyeKm} km, ${dinero(A.entrega.porKm)} por km extra`, ver: () => tarifas() },
+  { k: 'fechas', t: 'Días y horarios', dice: () => `${A.fechas.horarios.join(', ') || 'Solo hora exacta'}`, ver: () => VER.fechas() },
+  { k: 'rinde', t: 'Para cuántas personas rinde', dice: () => enteros().slice(0, 2).map(([p]) => `${esc(p.nombre)} ${p.entero.base}`).join(', '), sub: 'Con esto se calcula el precio según las personas',
+    ver: () => `<div class="tarjeta pag-lista">${enteros().map(([p, i]) => `<div class="pag-rinde"><b>${esc(p.nombre)}</b><div class="pag-dos">${num(`productos.${i}.entero.base`, 'Personas')}${pesos(`productos.${i}.entero.precio`, 'Precio')}</div></div>`).join('')}</div>` },
+  { k: 'detalles', t: 'Decoraciones y segundo piso', dice: () => `Segundo piso ${dinero(A.segundoPiso)}, letrero ${dinero(A.detalles.letrero.precio)}`, ver: () => decoraciones() },
+];
+const lista = (d) => !d.falta?.() && (d.k === 'lugar' || !!store.ajustes.paginaRevisado?.[d.k]);
+function pintaDatos() {
+  const n = DATOS.filter(d => !lista(d)).length, z = raiz.querySelector('[data-datos]'), abierto = z.querySelector('details')?.open ?? false;
+  z.innerHTML = `<details class="tarjeta pag-datos mb" ${abierto ? 'open' : ''}><summary><span><b>${n ? 'Revisa tus datos' : 'Tus datos'}</b><small>${n ? `${n === 1 ? 'Falta 1' : `Faltan ${n}`} por revisar antes de abrir` : 'Todo revisado. Toca para cambiar algo.'}</small></span>${icon('abajo', { size: 18 })}</summary>
+    ${DATOS.map(d => `<button class="pag-dato" data-dato="${d.k}"><i class="${lista(d) ? 'ok' : ''}">${icon(lista(d) ? 'check' : 'editar', { size: 15, trazo: 2.4 })}</i><span><b>${d.t}</b><small>${d.dice()}</small></span>${icon('derecha', { size: 18 })}</button>`).join('')}</details>`;
+}
+function abrirDato(k) {
+  const d = DATOS.find(x => x.k === k); if (d.abre) return d.abre();
+  const sheet = abrirSheet({ alto: d.k === 'fechas' || d.k === 'rinde' ? 'full' : 'auto', titulo: d.t, subtitulo: d.sub || '', contenido: '<div data-c></div>', pie: '<button class="btn btn-primario btn-bloque" data-bien>Así está bien</button>' });
+  const c = sheet.cuerpo.querySelector('[data-c]');
+  // Los mismos campos pueden estar abiertos en la pestaña de atrás: aquí llevan otro id
+  const pinta = () => { const r = document.activeElement?.dataset?.r, y = sheet.cuerpo.scrollTop; c.innerHTML = d.ver().replace(/ (id|for)="/g, d.cambia ? ' $1="' : ' $1="h-'); if (r && !d.cambia) c.querySelector(`[data-r="${r}"]`)?.focus({ preventScroll: true }); sheet.cuerpo.scrollTop = y; };
+  pinta();
+  if (d.cambia) c.addEventListener('change', (e) => { d.cambia(e.target); pintaEstado(); });
+  else { escucha(c, () => setTimeout(pinta, 0)); toques(c, pinta); }
+  sheet.el.querySelector('[data-bien]').onclick = () => {
+    document.activeElement?.blur(); // guarda lo que se estaba escribiendo
+    if (d.falta?.()) { toast('Escribe tu WhatsApp', { tipo: 'error' }); c.querySelector('input').focus(); return; }
+    store.setAjustes({ paginaRevisado: { ...store.ajustes.paginaRevisado, [k]: true } }); vibrar(8); sheet.cerrar(); pintaEstado();
+  };
+}
+/** Botones de fechas y horarios, en la pestaña o en la hoja */
+function toques(zona, luego = () => {}) {
+  zona.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; if ('hora' in e.target.dataset) zona.querySelector('[data-mashora]').click(); if ('fecha' in e.target.dataset) zona.querySelector('[data-bloquea]').click(); });
+  zona.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && tocaFecha(b, zona)) luego(); });
+}
+function tocaFecha(b, zona) {
+  const d = b.dataset, f = A.fechas, error = (t) => { toast(t, { tipo: 'error' }); return false; };
+  if (d.semana) { const i = +d.semana, k = f.cerrados.indexOf(i); if (k >= 0) f.cerrados.splice(k, 1); else if (f.cerrados.length === 6) return error('Deja al menos un día'); else f.cerrados.push(i); graba(); return true; }
+  if (d.libera) { f.bloqueados.splice(+d.libera, 1); graba('Fecha disponible', { deshacer: true }); return true; }
+  if ('bloquea' in d) { const v = zona.querySelector('[data-fecha]').value; if (!v) return error('Elige una fecha'); f.bloqueados.push(v); graba('Fecha bloqueada'); return true; }
+  if (d.quitahora) { f.horarios.splice(+d.quitahora, 1); graba('Horario quitado', { deshacer: true }); return true; }
+  if ('mashora' in d) { const v = zona.querySelector('[data-hora]').value.trim(); if (!v) return error('Escribe el horario'); if (!f.horarios.includes(v)) f.horarios.push(v); graba(); return true; }
+  return false;
+}
+
+// ---------------------------------------------------------------------
 // Pantalla
 // ---------------------------------------------------------------------
 let raiz = null, off = null;
@@ -149,7 +204,7 @@ function pintar() {
   pintaEstado();
 }
 function pintaEstado() {
-  const p = paginaPublicada(), cambios = hayCambios();
+  const p = paginaPublicada(), cambios = hayCambios(); pintaDatos();
   raiz.querySelector('[data-aviso]').innerHTML = store.nubeActiva || store.sync.modo === 'nube' ? '' : `<div class="aviso mb">${icon('nubeOff')}<div><b>Sin la nube no se puede publicar</b>Puedes editar y ver cómo queda. Para publicarla, inicia sesión en Ajustes.</div></div>`;
   const abierta = paginaAbierta();
   raiz.querySelector('[data-puerta]').innerHTML = store.nubeActiva ? `<div class="tarjeta pag-lista mb">${linea(abierta ? 'Abierta al público' : 'Cerrada por ajustes', `<label class="interruptor"><input type="checkbox" role="switch" data-abre aria-label="Página abierta al público" ${abierta ? 'checked' : ''}><span></span></label>`, abierta ? 'Cualquiera con el enlace puede entrar' : 'Los clientes ven que se están haciendo ajustes')}${abierta ? '' : `<button class="btn btn-suave btn-bloque" style="margin:10px 0" data-prueba>${icon('compartir', { size: 18 })}Enlace de prueba</button>`}</div>` : '';
@@ -166,7 +221,7 @@ export default {
     A = ajustesPagina(); raiz = el;
     el.innerHTML = `
       ${cabeceraVolver('Mi página', { extra: `<button class="btn btn-suave btn-chico" data-ver>${icon('ojo', { size: 17 })}Ver</button>` })}
-      <div data-aviso></div><div data-puerta></div>
+      <div data-aviso></div><div data-puerta></div><div data-datos></div>
       ${segmentado('pagina', [{ valor: 'productos', label: 'Productos' }, { valor: 'extras', label: 'Detalles' }, { valor: 'entrega', label: 'Entrega' }, { valor: 'fechas', label: 'Fechas' }], estado.tab)}
       <div data-zona></div>
       <div class="total-barra pag-barra"><div class="t" data-estado role="status"></div>
@@ -182,19 +237,14 @@ export default {
     activarVolver(el);
     activarSegmentado(el, (_, v) => { estado.tab = v; pintar(); scrollTo({ top: 0 }); });
     const zona = el.querySelector('[data-zona]');
-    escucha(zona);
-    zona.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; if ('hora' in e.target.dataset) zona.querySelector('[data-mashora]').click(); if ('fecha' in e.target.dataset) zona.querySelector('[data-bloquea]').click(); });
+    escucha(zona); toques(zona);
+    el.querySelector('[data-datos]').onclick = (e) => { const b = e.target.closest('[data-dato]'); if (b) abrirDato(b.dataset.dato); };
     zona.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return; const d = b.dataset, f = A.fechas;
+      const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
       if (d.edita) return editarProducto(d.edita);
       if ('nuevo' in d) return nuevoProducto();
       if (d.liston) return editarListon(d.liston === 'nuevo' ? null : +d.liston);
       if ('mapa' in d) return ubicar();
-      if (d.semana) { const i = +d.semana, k = f.cerrados.indexOf(i); if (k >= 0) f.cerrados.splice(k, 1); else if (f.cerrados.length === 6) return toast('Deja al menos un día', { tipo: 'error' }); else f.cerrados.push(i); return graba(); }
-      if (d.libera) { f.bloqueados.splice(+d.libera, 1); return graba('Fecha disponible', { deshacer: true }); }
-      if ('bloquea' in d) { const v = zona.querySelector('[data-fecha]').value; if (!v) return toast('Elige una fecha', { tipo: 'error' }); f.bloqueados.push(v); return graba('Fecha bloqueada'); }
-      if (d.quitahora) { f.horarios.splice(+d.quitahora, 1); return graba('Horario quitado', { deshacer: true }); }
-      if ('mashora' in d) { const v = zona.querySelector('[data-hora]').value.trim(); if (!v) return toast('Escribe el horario', { tipo: 'error' }); if (!f.horarios.includes(v)) f.horarios.push(v); return graba(); }
     });
     const puerta = el.querySelector('[data-puerta]');
     puerta.onclick = (e) => { if (e.target.closest('[data-prueba]')) compartirPrueba(); };
@@ -202,14 +252,14 @@ export default {
       const i = e.target, abrir = i.checked; i.disabled = true;
       try {
         if (abrir && !paginaPublicada()) toast('Primero publica tu página', { tipo: 'error' });
-        else if (!abrir || await confirmar({ titulo: 'Abrir al público', mensaje: 'Cualquiera con el enlace podrá entrar, ver tus precios y mandarte solicitudes.', ok: 'Abrir' })) { if (!navigator.onLine) throw new Error('sin-red'); await abrePagina(abrir); toast(abrir ? 'Tu página ya está abierta' : 'Página cerrada. Solo entran con el enlace de prueba.'); }
+        else if (!abrir || await confirmar({ titulo: 'Abrir al público', mensaje: `Cualquiera con el enlace podrá entrar, ver tus precios y mandarte solicitudes.${DATOS.some(d => !lista(d)) ? ` Aún no revisas: ${DATOS.filter(d => !lista(d)).map(d => d.t.toLowerCase()).join(', ')}.` : ''}`, ok: 'Abrir' })) { if (!navigator.onLine) throw new Error('sin-red'); await abrePagina(abrir); toast(abrir ? 'Tu página ya está abierta' : 'Página cerrada. Solo entran con el enlace de prueba.'); }
       } catch (err) { falla(err); }
       pintaEstado();
     };
     el.querySelector('[data-ver]').onclick = verPagina;
     el.querySelector('[data-comparte]').onclick = compartirPagina;
     el.querySelector('[data-publicar]').onclick = async (e) => {
-      const b = e.currentTarget, falta = [!store.ajustes.telefonoNegocio && 'tu WhatsApp (en Ajustes)', A.entrega.domicilio && sinUbicar(A.negocio) && 'tu ubicación para calcular el envío (en Entrega)'].filter(Boolean);
+      const b = e.currentTarget, falta = [!store.ajustes.telefonoNegocio && 'tu WhatsApp', A.entrega.domicilio && sinUbicar(A.negocio) && 'tu ubicación para calcular el envío'].filter(Boolean);
       if (!paginaPublicada() || falta.length) {
         const ok = await confirmar({ titulo: paginaPublicada() ? 'Publicar cambios' : 'Publicar tu página', mensaje: `${paginaPublicada() ? '' : paginaAbierta() ? 'Cualquiera con el enlace podrá ver tus productos y precios, y mandarte solicitudes.' : 'Por ahora está cerrada: solo entra quien tenga tu enlace de prueba.'}${falta.length ? ` Te falta ${falta.join(' y ')}.` : ''}`, ok: 'Publicar' });
         if (!ok) return;

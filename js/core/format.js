@@ -98,8 +98,15 @@ export function normalizarTexto(s) {
   return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
+/** "+52 1 221 000 0000" → "221 000 0000". Otros países se quedan como se escribieron */
+export function telefonoCorto(tel) {
+  const t = String(tel ?? '').replace(/\D/g, '').replace(/^52(1?)(?=\d{10}$)/, '');
+  return t.length === 10 ? `${t.slice(0, 3)} ${t.slice(3, 6)} ${t.slice(6)}` : String(tel ?? '').trim();
+}
+
 export function telefonoWhatsApp(tel) {
   let t = String(tel ?? '').replace(/\D/g, '');
+  if (/^521\d{10}$/.test(t)) t = '52' + t.slice(3); // el 1 de los celulares ya no se usa
   if (t.length === 10) t = '52' + t; // número mexicano a 10 dígitos
   return t;
 }

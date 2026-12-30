@@ -2,7 +2,7 @@
 // Estrategia: "caché primero". La app abre al instante aunque la señal sea mala;
 // cada versión nueva se descarga completa en segundo plano y se usa al terminar.
 // IMPORTANTE: cambia CACHE en cada versión que subas, o los teléfonos no se enteran.
-const CACHE = 'dolcevida-v2.8.0';
+const CACHE = 'dolcevida-v2.8.1';
 const BASE = [
   './', 'index.html', 'css/app.css', 'manifest.json',
   'img/logo-600.jpg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png',
