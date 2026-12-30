@@ -8,6 +8,7 @@ import { cabecera, tarjetaPedido, activarTarjetasPedido, colorPedido, ir } from 
 import { estadoSync } from './sync.js';
 import { alertasPendientes, abrirAlertaPrecio } from './alertas.js';
 import { abrirSolicitudes } from './catalogo.js';
+import { abrirVentas, abrirGanancia, abrirPorEntregar, abrirPorCobrar, entregadosDelMes, pedidosPorCobrar } from './resumenes.js';
 
 export default {
   nav: 'inicio',
@@ -18,10 +19,10 @@ export default {
     const sim = simularStock(s);
     const hoy = hoyISO();
     const mes = hoy.slice(0, 7);
-    const entregadosMes = s.pedidos.filter(p => p.estado === 'Entregado' && String(p.fecha).startsWith(mes));
+    const entregadosMes = entregadosDelMes(mes);
     const ventasMes = entregadosMes.reduce((a, p) => a + (Number(p.total) || 0), 0);
     const utilidadMes = ventasMes - entregadosMes.reduce((a, p) => a + costoPedido(p), 0);
-    const porCobrar = s.pedidos.filter(p => ['Pendiente', 'Preparado', 'Entregado'].includes(p.estado)).reduce((a, p) => a + saldoPedido(p), 0);
+    const porCobrar = pedidosPorCobrar().reduce((a, p) => a + saldoPedido(p), 0);
     const cotizaciones = s.pedidos.filter(p => p.estado === 'Cotización').length;
     const produccion = planProduccion(s, 1);
     const problemas = detectarProblemas(s);
@@ -58,19 +59,19 @@ export default {
       ${alertas.length ? `<button class="aviso rojo mb" style="width:100%;text-align:left" data-alerta="${esc(alertas[0].insumo.id)}">${icon('alerta')}<div><b>${esc(alertas[0].insumo.nombre)} subió ${Math.round(alertas[0].subida * 100)}%</b>Afecta a ${alertas[0].afectados.length} producto${alertas[0].afectados.length > 1 ? 's' : ''}${alertas.length > 1 ? ` · y ${alertas.length - 1} insumo${alertas.length > 2 ? 's' : ''} más` : ''}. Toca para ajustar precios.</div>${icon('derecha', { size: 18 })}</button>` : ''}
 
       <div class="kpis escalonar">
-        <div class="kpi destacado" style="--i:0"><span class="kpi-deco">${icon('brillo', { size: 70, trazo: 1.2 })}</span>
+        <button class="kpi destacado" data-resumen="ventas" style="--i:0"><span class="kpi-deco">${icon('brillo', { size: 70, trazo: 1.2 })}</span>
           <div class="kpi-lbl">${icon('dinero', { size: 15 })}Ventas del mes</div>
           <div class="kpi-val" data-contar="${ventasMes}" data-formato="dinero">$0</div>
-          <div class="kpi-sub">${entregadosMes.length} pedidos entregados</div></div>
-        <div class="kpi" style="--i:1"><div class="kpi-lbl">${icon('analisis', { size: 15 })}Ganancia</div>
+          <div class="kpi-sub">${entregadosMes.length} pedidos entregados</div></button>
+        <button class="kpi" data-resumen="ganancia" style="--i:1"><span class="kpi-ir">${icon('derecha', { size: 15 })}</span><div class="kpi-lbl">${icon('analisis', { size: 15 })}Ganancia</div>
           <div class="kpi-val ${utilidadMes >= 0 ? 'ganancia' : 'perdida'}" data-contar="${utilidadMes}" data-formato="dinero">$0</div>
-          <div class="kpi-sub">${ventasMes > 0 ? Math.round((utilidadMes / ventasMes) * 100) : 0}% de margen</div></div>
-        <div class="kpi" style="--i:2"><div class="kpi-lbl">${icon('pedidos', { size: 15 })}Por entregar</div>
+          <div class="kpi-sub">${ventasMes > 0 ? Math.round((utilidadMes / ventasMes) * 100) : 0}% de margen</div></button>
+        <button class="kpi" data-resumen="entregar" style="--i:2"><span class="kpi-ir">${icon('derecha', { size: 15 })}</span><div class="kpi-lbl">${icon('pedidos', { size: 15 })}Por entregar</div>
           <div class="kpi-val" data-contar="${activos.length}">0</div>
-          <div class="kpi-sub">${hoyPedidos ? `${hoyPedidos} para hoy` : 'nada para hoy'}</div></div>
-        <div class="kpi" style="--i:3"><div class="kpi-lbl">${icon('reloj', { size: 15 })}Por cobrar</div>
+          <div class="kpi-sub">${hoyPedidos ? `${hoyPedidos} para hoy` : 'nada para hoy'}</div></button>
+        <button class="kpi" data-resumen="cobrar" style="--i:3"><span class="kpi-ir">${icon('derecha', { size: 15 })}</span><div class="kpi-lbl">${icon('reloj', { size: 15 })}Por cobrar</div>
           <div class="kpi-val" data-contar="${porCobrar}" data-formato="dinero">$0</div>
-          <div class="kpi-sub">saldos pendientes</div></div>
+          <div class="kpi-sub">saldos pendientes</div></button>
       </div>
 
       ${produccion.length ? `
@@ -116,6 +117,8 @@ export default {
 
       <button class="fab" data-ir="#/pedido/nuevo" aria-label="Nuevo pedido">${icon('plus', { size: 28, trazo: 2.4 })}</button>
     `;
+    const resumenes = { ventas: abrirVentas, ganancia: abrirGanancia, entregar: abrirPorEntregar, cobrar: abrirPorCobrar };
+    el.querySelectorAll('[data-resumen]').forEach(b => b.addEventListener('click', () => resumenes[b.dataset.resumen]()));
     el.querySelector('[data-alerta]')?.addEventListener('click', (e) => abrirAlertaPrecio(e.currentTarget.dataset.alerta));
     el.querySelector('[data-solicitudes]')?.addEventListener('click', abrirSolicitudes);
     el.querySelector('[data-mas-insumos]')?.addEventListener('click', (e) => { el.querySelectorAll('.insumo-extra').forEach(x => { x.hidden = false; }); e.currentTarget.remove(); });

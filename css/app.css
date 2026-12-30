@@ -761,3 +761,37 @@ button.paso { background: none; }
 .interruptor-fila input { width: 20px; height: 20px; accent-color: var(--rosa-fuerte); }
 .pasos-canva { margin: 10px 0 0 18px; font-size: .8rem; line-height: 1.5; color: var(--tinta-2); }
 a.btn { text-decoration: none; }
+
+/* ---------- Tarjetas de Inicio y sus hojas ---------- */
+button.kpi { font: inherit; font-size: 1rem; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; transition: transform .25s var(--resorte), box-shadow .25s var(--ease); }
+button.kpi.destacado { color: #fff; }
+button.kpi:active { transform: scale(.96); }
+@media (hover: hover) { button.kpi:hover { transform: translateY(-2px); } }
+.kpi-ir { position: absolute; right: 10px; bottom: 14px; color: var(--tinta-3); display: grid; }
+.res-mes { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.res-mes b { font: 700 1.35rem var(--f-titulo); }
+.res-mes b::first-letter { text-transform: uppercase; }
+.res-mes .btn-icono { box-shadow: none; background: var(--fondo-2); }
+.res-mes [disabled] { opacity: .3; pointer-events: none; }
+.res-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; padding: 14px; border-radius: 18px; background: var(--rosa-suave); }
+.res-cifras small { display: block; font-size: .74rem; color: var(--tinta-2); line-height: 1.2; }
+.res-cifras div { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.res-cifras b { font: 700 1.3rem var(--f-titulo); overflow-wrap: anywhere; }
+.res-dia { display: flex; justify-content: space-between; margin: 18px 4px 8px; font-size: .9rem; }
+.res-dia span { color: var(--tinta-2); font-weight: 700; }
+.res-lista { padding-block: 2px; box-shadow: none; background: var(--tarjeta-2); }
+.res-fila { width: 100%; text-align: left; font: inherit; color: inherit; }
+.res-fila > svg { color: var(--tinta-3); flex: none; }
+.res-fila small { display: block; }
+.res-rank .barra { margin-top: 7px; height: 6px; }
+.res-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--fondo-2); color: var(--tinta-2); font-weight: 800; font-size: .82rem; }
+.res-num.primero { background: var(--miel); color: #fff; }
+.res-cobro-cab { display: flex; width: 100%; gap: 12px; text-align: left; font: inherit; color: inherit; margin-bottom: 10px; }
+.res-cobro-cab .renglon-txt small { display: block; }
+.res-cobro-cab .renglon-val { font-size: 1.1rem; }
+.res-cobro-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 12px; font-size: .8rem; color: var(--tinta-2); }
+.res-cobro-info .etiqueta { margin-left: auto; }
+.res-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.res-abono { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.res-abono .campo { grid-column: 1 / -1; }
+.kpis { scroll-padding-inline: 18px; }

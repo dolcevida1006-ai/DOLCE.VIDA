@@ -13,7 +13,7 @@ import { abrirDetalleInsumo } from './stock.js';
 import { abrirDetalleReceta } from './recetas.js';
 import { aplicarTema } from '../tema.js';
 
-const VERSION_APP = '2.3.1';
+const VERSION_APP = '2.4.0';
 
 // Abre Canva con un diseño en blanco de la medida exacta (1588 × 2246 px)
 export const CANVA_PLANTILLA = 'https://www.canva.com/design?create=true&width=1588&height=2246&units=px';
@@ -116,7 +116,7 @@ function seccionPlantillas(a) {
   const todas = [...PLANTILLAS, ...store.get('plantillas').map(desdePersonalizada)];
   const actual = a.plantilla || 'auto';
   return `<div class="seccion" id="plantillas"><h2>${icon('pdf', { size: 22 })}Plantillas de cotización</h2></div>
-    <p class="muted" style="font-size:.85rem;margin:-4px 0 12px">La marcada se usa por defecto. Con <b>Según la fecha</b> se elige sola: Navidad en diciembre, Halloween a finales de octubre, San Valentín y Día de las Madres en sus fechas.</p>
+    <p class="muted" style="font-size:.85rem;margin:-4px 0 12px">La marcada se usa por defecto. Con <b>Según la fecha</b> se elige sola: Navidad en diciembre, Halloween en octubre, y Día de Muertos, San Valentín, Día del Niño, Día de las Madres y Fiestas Patrias en sus fechas.</p>
     <div class="chips" style="margin:0 0 12px"><button class="chip ${actual === 'auto' ? 'activo' : ''}" data-pdef="auto">Según la fecha</button></div>
     <div class="plantillas-rejilla">
       ${todas.map(t => `<button class="plantilla-tarjeta ${actual === t.id ? 'activo' : ''}" data-pdef="${esc(t.id)}">

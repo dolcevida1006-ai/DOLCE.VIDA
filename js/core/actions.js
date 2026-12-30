@@ -177,8 +177,10 @@ export function cambiarEstado(id, estado) {
 export function registrarPago(id, monto, nota = '') {
   const p = clonar(store.byId('pedidos', id));
   if (!p || !(monto > 0)) return;
-  p.pagos = [...(p.pagos || []), { id: nuevoId('$'), monto: Number(monto), fecha: hoyISO(), nota }];
+  const pago = { id: nuevoId('$'), monto: Number(monto), fecha: hoyISO(), nota };
+  p.pagos = [...(p.pagos || []), pago];
   store.upsert('pedidos', p);
+  return pago;
 }
 
 export function eliminarPago(id, pagoId) {

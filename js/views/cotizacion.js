@@ -4,6 +4,7 @@ import { dinero, esc, fechaLarga, fechaLocal, hora12, hoyISO, telefonoWhatsApp }
 import { pagadoPedido, saldoPedido } from '../core/calc.js';
 import { icon } from '../ui/icons.js';
 import { abrirSheet, cargarScript, descargarArchivo, toast } from '../ui/ui.js';
+import { DISENOS, foto as fotoFondo } from './disenosCotizacion.js';
 
 const HTML2PDF = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
 const ANCHO = 794; // A4 a 96 ppp
@@ -68,6 +69,9 @@ const formas = {
   acebo: (c, c2) => `<path d="M0,0 C-6,-4 -14,-3 -18,-8 C-16,-1 -12,2 -16,6 C-10,4 -5,5 0,0Z" fill="${c}"/><path d="M0,0 C6,-4 14,-3 18,-8 C16,-1 12,2 16,6 C10,4 5,5 0,0Z" fill="${c}"/><circle cx="-3" cy="2" r="3.2" fill="${c2}"/><circle cx="3" cy="3" r="3.2" fill="${c2}"/><circle cx="0" cy="-2" r="3.2" fill="${c2}"/>`,
   calabaza: (c, c2) => `<ellipse cx="-6" cy="2" rx="8" ry="9" fill="${c}"/><ellipse cx="6" cy="2" rx="8" ry="9" fill="${c}"/><ellipse cx="0" cy="2" rx="8" ry="10" fill="${c}"/><path d="M0,-7 C0,-11 2,-13 4,-13" stroke="${c2}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
   flor: (c, c2) => `${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-7" rx="4.6" ry="7" fill="${c}" transform="rotate(${a})"/>`).join('')}<circle r="4" fill="${c2}"/>`,
+  nube: (c) => `<g fill="${c}"><circle cx="-9" cy="3" r="6"/><circle cx="0" cy="-2" r="9"/><circle cx="10" cy="3" r="6"/><rect x="-10" y="1" width="21" height="8" rx="4"/></g>`,
+  globo: (c) => `<path d="M0,12 C-3,18 3,22 0,28" stroke="${c}" stroke-width="1.2" fill="none"/><ellipse cx="0" cy="0" rx="9.5" ry="11.5" fill="${c}"/><path d="M-3,14 L0,10.5 L3,14Z" fill="${c}"/><ellipse cx="-3.5" cy="-4" rx="2" ry="3.2" fill="#FFFFFF" opacity=".55"/>`,
+  birrete: (c, c2) => `<path d="M-9,1 V8 C-5,12 5,12 9,8 V1Z" fill="${c}" opacity=".75"/><path d="M0,-8 L17,0 L0,8 L-17,0Z" fill="${c}"/><path d="M0,0 L13,3 V12" stroke="${c2}" stroke-width="1.6" fill="none"/><circle cx="13" cy="13" r="2" fill="${c2}"/>`,
   chispa: (c) => `<rect x="-6" y="-2" width="12" height="4" rx="2" fill="${c}"/>`,
 };
 
@@ -78,9 +82,21 @@ function esparcir(puntos, colores) {
   </svg>`;
 }
 
+/** Tira de papel picado colgada en la parte de arriba de la banda */
+function papelPicado(colores, hueco) {
+  const an = 100, n = 8;
+  const pieza = (i) => {
+    const x = i * an - 3, picos = Array.from({ length: 5 }, (_, k) => `Q${88 - k * 18 - 9},66 ${88 - (k + 1) * 18 + 2},54`).join(' ');
+    return `<g transform="translate(${x} 6)"><path d="M0,0 H90 V54 ${picos} V0Z" fill="${colores[i % colores.length]}"/>
+      <g fill="${hueco}">${[0, 90, 180, 270].map(a => `<ellipse cx="45" cy="19" rx="4.5" ry="8" transform="rotate(${a} 45 28)"/>`).join('')}<circle cx="45" cy="28" r="2.6"/>
+      ${[[13, 15], [77, 15], [13, 41], [77, 41]].map(([a, b]) => `<path d="M${a},${b - 6} L${a + 5},${b} L${a},${b + 6} L${a - 5},${b}Z"/>`).join('')}${[26, 45, 64].map(a => `<circle cx="${a}" cy="8" r="2.2"/>`).join('')}</g></g>`;
+  };
+  return `<svg width="${ANCHO}" height="80" viewBox="0 0 ${ANCHO} 80" style="position:absolute;top:0;left:0"><path d="M0,6 H${ANCHO}" stroke="#FFFFFF" stroke-width="2" opacity=".6"/>${Array.from({ length: n }, (_, i) => pieza(i)).join('')}</svg>`;
+}
+
 const REGADO = [
-  [300, 38, 1.8, -8], [372, 212, 1.1, 12], [470, 26, 1.1, 10], [548, 150, 2.2, -14], [622, 52, 1.3, 20],
-  [712, 205, 1.6, 6], [764, 34, 2, -10], [250, 226, 1, 0], [436, 116, .9, 30], [668, 130, .9, -20],
+  [300, 38, 1.8, -8], [372, 212, 1.1, 12], [470, 26, 1.1, 10], [548, 212, 1.9, -14], [622, 52, 1.3, 20],
+  [712, 205, 1.6, 6], [764, 34, 2, -10], [250, 226, 1, 0], [452, 200, .9, 30], [642, 222, .9, -20],
 ];
 const conForma = (forma, colores = [0], opac = [1]) => REGADO.map((p, i) => [...p, forma, colores[i % colores.length], opac[i % opac.length]]);
 
@@ -130,6 +146,72 @@ export const PLANTILLAS = [
     saludo: '¡Que se cumplan todos tus deseos!',
     decor: () => esparcir(REGADO.flatMap((p, i) => [[...p, 'chispa', i % 4, 1], [p[0] - 40, (p[1] + 70) % 250, .8, p[3] + 50, 'chispa', (i + 2) % 4, 1]]), ['#E5869F', '#6FB7E0', '#7CC59B', '#B48AE0']),
   },
+  // --- Temas con el acomodo clásico ---
+  {
+    id: 'babyshower', nombre: 'Baby shower', muestra: ['#BFE0F2', '#F7C9D6'],
+    fondo: '#F7FBFD', papel: '#FFFFFF', tinta: '#2F4553', suave: '#6D8391', acento: '#3F88AE', linea: '#D9EAF2',
+    banda: '#C6E4F3', bandaTinta: '#2F4553', sello: '#3F88AE', selloTinta: '#FFFFFF',
+    saludo: 'Un dulce recibimiento para el nuevo integrante',
+    decor: () => esparcir(REGADO.map((p, i) => [...p, i % 3 === 1 ? 'corazon' : 'nube', i % 3 === 1 ? 1 : 0, i % 3 === 1 ? .9 : .85]), ['#FFFFFF', '#F4A9BF']),
+  },
+  {
+    id: 'nino', nombre: 'Día del Niño', muestra: ['#FFD24D', '#3BA7D9'],
+    fondo: '#FFFDF5', papel: '#FFFFFF', tinta: '#2E3550', suave: '#6F7690', acento: '#D8483E', linea: '#EFE7CF',
+    banda: '#FFD95E', bandaTinta: '#2E3550', sello: '#2587BC', selloTinta: '#FFFFFF',
+    saludo: 'Para grandes y chiquitos',
+    decor: () => esparcir(REGADO.map((p, i) => [p[0], Math.min(p[1], 245 - 28 * p[2]), p[2], p[3], 'globo', i % 4, 1]), ['#E8574D', '#3BA7D9', '#55B36F', '#9A6BD1']),
+  },
+  {
+    id: 'graduacion', nombre: 'Graduación', muestra: ['#1D2B4F', '#D9B45B'],
+    fondo: '#F8F8FB', papel: '#FFFFFF', tinta: '#1D2B4F', suave: '#67708A', acento: '#93701B', linea: '#E0E2EC',
+    banda: '#1D2B4F', bandaTinta: '#FFFFFF', sello: '#D9B45B', selloTinta: '#1D2B4F',
+    saludo: '¡Lo lograste! A celebrar en grande',
+    decor: () => esparcir(REGADO.map((p, i) => [...p, i % 2 ? 'destello' : 'birrete', i % 2 ? 1 : 0, i % 2 ? .8 : .95]), ['#D9B45B', '#FFFFFF']),
+  },
+  {
+    id: 'patrias', nombre: 'Fiestas Patrias', muestra: ['#0B6B4A', '#C8283C'],
+    fondo: '#FFFCF6', papel: '#FFFFFF', tinta: '#23352D', suave: '#66776E', acento: '#C8283C', linea: '#E5E3D6',
+    banda: '#0B6B4A', bandaTinta: '#FFFFFF', sello: '#C8283C', selloTinta: '#FFFFFF',
+    saludo: '¡Que viva lo dulce de México!',
+    decor: () => papelPicado(['#FFFFFF', '#E5475A', '#F3C64E'], '#0B6B4A'),
+  },
+  {
+    id: 'muertos', nombre: 'Día de Muertos', muestra: ['#5B2A6E', '#F39A1F'],
+    fondo: '#FFF9F0', papel: '#FFFFFF', tinta: '#3C1F49', suave: '#7E6888', acento: '#B9560B', linea: '#F1E0C8',
+    banda: '#5B2A6E', bandaTinta: '#FFFFFF', sello: '#F39A1F', selloTinta: '#3C1F49',
+    saludo: 'Para recordar con dulzura',
+    decor: () => papelPicado(['#F39A1F', '#E8528F', '#4FB6B0'], '#5B2A6E'),
+  },
+  // --- Otros acomodos (ver disenosCotizacion.js) ---
+  {
+    id: 'minimalista', nombre: 'Minimalista', diseno: 'minimal', muestra: ['#FFFFFF', '#2B2326'],
+    fondo: '#FFFFFF', papel: '#FFFFFF', tinta: '#2B2326', suave: '#7B7075', acento: '#2B2326', linea: '#E8E2E4', saludo: '',
+  },
+  {
+    id: 'moderna', nombre: 'Moderna', diseno: 'lateral', muestra: ['#C9577A', '#FFFFFF'],
+    fondo: '#FFFFFF', papel: '#FDF0F4', tinta: '#3F2630', suave: '#87707A', acento: '#B9456A', linea: '#F2DCE3',
+    banda: '#B9456A', bandaTinta: '#FFFFFF', saludo: 'Gracias por elegirnos',
+  },
+  {
+    id: 'fotos', nombre: 'Con fotos', diseno: 'galeria', muestra: ['#5A3A2E', '#F6D9C4'],
+    fondo: '#FBF1EA', papel: '#FFFFFF', tinta: '#43291F', suave: '#876D61', acento: '#A8552F', linea: '#F3DDCF',
+    banda: '#5A3A2E', bandaTinta: '#FFF4EC', sello: '#A8552F', selloTinta: '#FFFFFF', saludo: 'Hecho a mano, especialmente para ti',
+  },
+  {
+    id: 'notita', nombre: 'Notita', diseno: 'notita', muestra: ['#F3A9BC', '#FFFFFF'],
+    fondo: '#FFF2F5', papel: '#FFFFFF', tinta: '#4A2C37', suave: '#8E6B77', acento: '#C23F69', linea: '#EBC6D1',
+    banda: '#F7BDCC', saludo: '¡Gracias por tu antojo!',
+  },
+  {
+    id: 'boda', nombre: 'Boda', diseno: 'marco', muestra: ['#FBF8F1', '#A98B4E'],
+    fondo: '#FDFBF6', papel: '#FFFFFF', tinta: '#3B372E', suave: '#7C7565', acento: '#94763A', linea: '#E8DFCB',
+    dedicatoria: 'Con cariño para', saludo: 'Por un amor dulce para siempre',
+  },
+  {
+    id: 'xv', nombre: 'XV años', diseno: 'marco', muestra: ['#F8E4EC', '#A8557C'],
+    fondo: '#FDF4F8', papel: '#FFFFFF', tinta: '#4B2539', suave: '#8A6678', acento: '#A8557C', linea: '#F0D3E0',
+    dedicatoria: 'Para celebrar a', saludo: 'Una noche para recordar',
+  },
 ];
 
 const PLANTILLA_BASE = PLANTILLAS[0];
@@ -159,7 +241,10 @@ export function plantillaSugerida(fecha) {
   const d = fechaLocal(fecha || hoyISO());
   const m = d.getMonth() + 1, dia = d.getDate();
   if (m === 12 || (m === 1 && dia <= 6)) return 'navidad';
-  if ((m === 10 && dia >= 15) || (m === 11 && dia <= 2)) return 'halloween';
+  if (m === 10 && dia >= 15) return 'halloween';
+  if (m === 11 && dia <= 2) return 'muertos';
+  if (m === 9 && dia >= 8 && dia <= 16) return 'patrias';
+  if (m === 4 && dia >= 22) return 'nino';
   if (m === 2 && dia <= 15) return 'sanvalentin';
   if (m === 5 && dia <= 12) return 'madres';
   return 'clasica';
@@ -182,16 +267,34 @@ function festón(color, fondo) {
   </svg>`;
 }
 
+/** Datos del pedido listos para los acomodos de disenosCotizacion.js */
+function datosHoja(p, t, contacto) {
+  const a = store.ajustes;
+  const pagado = pagadoPedido(p);
+  return {
+    negocio: esc(a.negocio || 'Dolce.vida'), cliente: esc(p.cliente), folio: folio(p), emitida: esc(fechaLarga(hoyISO())),
+    entrega: esc(fechaLarga(p.fecha)), hora: p.hora ? esc(hora12(p.hora)) : '', notas: esc(p.notas || ''), contacto,
+    total: dinero(p.total), pagado: pagado > 0 ? dinero(pagado) : '', saldo: dinero(saldoPedido(p)),
+    condiciones: esc(a.condiciones || CONDICIONES_DEFAULT), saludo: esc(t.saludo || ''),
+    items: (p.items || []).map(it => ({
+      nombre: esc(it.nombre), presentacion: esc(it.presentacion || ''), cantidad: Number(it.cantidad) || 0,
+      precio: dinero(it.precio), importe: dinero(it.cantidad * it.precio), foto: store.byId('recetas', it.recetaId)?.foto || '',
+      inicial: esc(String(it.nombre).trim().charAt(0).toUpperCase()),
+    })),
+  };
+}
+
 export function htmlCotizacion(p, t) {
   const a = store.ajustes;
   const negocio = esc(a.negocio || 'Dolce.vida');
   const pagado = pagadoPedido(p);
   const serif = "'Cormorant Garamond',Georgia,serif";
   const contacto = [a.telefonoNegocio ? `WhatsApp ${esc(a.telefonoNegocio)}` : '', a.instagram ? `Instagram ${esc(a.instagram.startsWith('@') ? a.instagram : '@' + a.instagram)}` : ''].filter(Boolean).join('&nbsp;&nbsp;&nbsp;');
+  if (DISENOS[t.diseno]) return DISENOS[t.diseno](datosHoja(p, t, contacto), t);
   const items = (p.items || []).map(it => {
     const receta = store.byId('recetas', it.recetaId);
     const foto = receta?.foto
-      ? `<img src="${receta.foto}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid ${t.linea};flex:none">`
+      ? fotoFondo(receta.foto, `width:64px;height:64px;border-radius:50%;border:3px solid ${t.linea};flex:none`)
       : `<div style="width:64px;height:64px;border-radius:50%;background:${t.linea};flex:none;display:flex;align-items:center;justify-content:center;font-family:${serif};font-size:30px;color:${t.acento}">${esc(String(it.nombre).trim().charAt(0).toUpperCase())}</div>`;
     return `<div style="display:flex;align-items:center;gap:18px;padding:14px 0;border-bottom:1px solid ${t.linea}">
       ${foto}
@@ -275,9 +378,10 @@ export async function capturarHTML(html, { ancho = ANCHO, fondo = '#ffffff', esc
   try {
     const el = cont.firstElementChild;
     await esperarImagenes(el);
-    // scrollX/scrollY en 0: sin esto la imagen sale desplazada si la página estaba bajada
+    // scrollX/scrollY en 0: sin esto la imagen sale desplazada si la página estaba bajada.
+    // windowWidth debe ser el ancho real de la ventana: html2pdf centra la hoja en ella y, si no coincide, sale recorrida
     return await window.html2pdf().set({
-      html2canvas: { scale: escala, scrollX: 0, scrollY: 0, windowWidth: ancho, backgroundColor: fondo, useCORS: true },
+      html2canvas: { scale: escala, scrollX: 0, scrollY: 0, windowWidth: Math.max(ancho, innerWidth), backgroundColor: fondo, useCORS: true },
     }).from(el).toCanvas().get('canvas');
   } finally { cont.remove(); }
 }
@@ -361,7 +465,12 @@ export function abrirCotizacion(p, { alCerrar = null } = {}) {
     caja.style.height = `${esc_.firstElementChild.offsetHeight * k}px`;
   };
   pintarChips();
-  requestAnimationFrame(pintarVista);
+  requestAnimationFrame(() => {
+    pintarVista();
+    // Deja a la vista la plantilla elegida, aunque esté al final de la fila
+    const fila = q('[data-plantillas]'), activa = q('.cot-chip.activo');
+    if (activa) fila.scrollLeft = activa.offsetLeft - fila.clientWidth / 2 + activa.offsetWidth / 2;
+  });
 
   const ocupado = async (btn, fn) => {
     const html = btn.innerHTML;
