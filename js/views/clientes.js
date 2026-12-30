@@ -41,6 +41,7 @@ function abrirCliente(id) {
         <button class="btn btn-primario" data-nuevo>${icon('plus', { size: 18 })}Nuevo pedido</button>
         <button class="btn btn-borde" data-wa ${c.telefono ? '' : 'disabled'}>${icon('whatsapp', { size: 18 })}WhatsApp</button>
       </div>
+      ${(c.direcciones || []).length ? `<div class="seccion"><h2>Dónde le entregas</h2></div><div class="tarjeta" style="box-shadow:none;background:var(--tarjeta-2);padding:4px 14px">${c.direcciones.map((d, i) => `<div class="renglon"><div class="renglon-txt"><b>${esc(d.dir)}</b><small>${d.ref ? `${esc(d.ref)}. ` : ''}${d.n === 1 ? 'Una entrega pedida' : `${Number(d.n)} entregas pedidas`}</small></div>${d.lat ? `<a class="btn-icono" href="https://maps.google.com/?q=${Number(d.lat)},${Number(d.lng)}" target="_blank" rel="noopener" aria-label="Ver en el mapa">${icon('diana', { size: 18 })}</a>` : ''}<button class="btn-icono" data-quitadir="${i}" aria-label="Quitar dirección">${icon('x', { size: 16 })}</button></div>`).join('')}</div>` : ''}
       <div class="seccion"><h2>Historial <span class="contador">${r.pedidos.length}</span></h2></div>
       <div class="tarjeta" style="box-shadow:none;background:var(--tarjeta-2);padding:4px 14px">
         ${r.pedidos.length ? [...r.pedidos].sort((a, b) => b.fecha.localeCompare(a.fecha)).map(p => `<div class="renglon tocable" data-p="${esc(p.id)}">
@@ -59,6 +60,7 @@ function abrirCliente(id) {
       }
     };
     ['[data-nombre]', '[data-tel]', '[data-notas]'].forEach(s => q(s).addEventListener('change', guardar));
+    sheet.cuerpo.querySelectorAll('[data-quitadir]').forEach(b => { b.onclick = () => { const antes = store.byId('clientes', c.id); acc.guardarCliente({ ...antes, direcciones: antes.direcciones.filter((_, i) => i !== +b.dataset.quitadir) }); pintar(); toast('Dirección quitada', { accion: { label: 'Deshacer', fn: () => { acc.guardarCliente(antes); pintar(); } } }); }; });
     q('[data-nuevo]').onclick = () => { sheet.cerrar(); ir(`#/pedido/nuevo?cliente=${encodeURIComponent(c.id)}`); };
     q('[data-wa]').onclick = () => abrirWhatsApp(c.telefono, `¡Hola ${c.nombre}! 🎀`);
     sheet.cuerpo.querySelectorAll('[data-p]').forEach(x => x.onclick = () => abrirDetallePedido(x.dataset.p));
@@ -75,7 +77,8 @@ function abrirCliente(id) {
 export default {
   nav: 'inicio',
   live: true,
-  render(el) {
+  render(el, params = []) {
+    if (params[0] && store.byId('clientes', params[0])) { const id = params[0]; history.replaceState(null, '', '#/clientes'); setTimeout(() => abrirCliente(id), 60); }
     const q = normalizarTexto(ui.busqueda);
     const lista = store.get('clientes').filter(c => !q || normalizarTexto(c.nombre).includes(q) || String(c.telefono || '').includes(q))
       .map(c => ({ c, r: resumen(c) }))

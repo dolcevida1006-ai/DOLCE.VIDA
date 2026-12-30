@@ -32,9 +32,11 @@ export function productosVendidos(state, { desde = '2000-01-01', hasta = '2999-1
   for (const p of state.pedidos || []) {
     if (p.estado !== 'Entregado' || p.fecha < desde || p.fecha > hasta) continue;
     for (const it of p.items || []) {
-      const k = `${it.recetaId || it.nombre}|${it.presentacionId || it.presentacion || ''}`;
+      if (it.cargo) continue; // el envío no es un producto
+      const corta = it.porciones != null ? String(it.presentacion || '').split(',')[0] : it.presentacion || '';
+      const k = `${it.recetaId || it.nombre}|${it.presentacionId || corta}`;
       if (!res.has(k)) {
-        res.set(k, { key: k, recetaId: it.recetaId, presentacionId: it.presentacionId, nombre: String(it.nombre).trim(), presentacion: it.presentacion || '', unidades: 0, veces: 0, ventas: 0, costoHist: 0, semanas: new Map(), ultimaVenta: p.fecha, primeraVenta: p.fecha });
+        res.set(k, { key: k, recetaId: it.recetaId, presentacionId: it.presentacionId, nombre: String(it.nombre).trim(), presentacion: corta, unidades: 0, veces: 0, ventas: 0, costoHist: 0, semanas: new Map(), ultimaVenta: p.fecha, primeraVenta: p.fecha });
       }
       const x = res.get(k);
       const q = Number(it.cantidad) || 0;

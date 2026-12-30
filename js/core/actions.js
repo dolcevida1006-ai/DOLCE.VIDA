@@ -4,7 +4,7 @@
 // =====================================================================
 import { store } from './store.js';
 import { nuevoId, hoyISO, normalizarTexto } from './format.js';
-import { mapa, consumoPedido, costoPresentacion, totalPedido, saldoPedido } from './calc.js';
+import { mapa, consumoPedido, costoALaMedida, costoPresentacion, totalPedido, saldoPedido } from './calc.js';
 
 const clonar = (o) => JSON.parse(JSON.stringify(o));
 
@@ -128,6 +128,7 @@ export function costearItems(items) {
   const insumosMap = mapa(store.get('insumos'));
   return items.map(it => {
     const r = store.byId('recetas', it.recetaId);
+    if (r && it.porciones != null) return { ...it, costo: costoALaMedida(it, r, insumosMap) };
     const pres = r?.presentaciones?.find(p => p.id === it.presentacionId);
     return r && pres ? { ...it, nombre: r.nombre, presentacion: pres.nombre, costo: costoPresentacion(r, pres, insumosMap) } : it;
   });
@@ -197,6 +198,7 @@ export function eliminarPedido(id) {
 
 export function duplicarPedido(id) {
   const p = clonar(store.byId('pedidos', id));
+  delete p.solicitudId; delete p.solicitado; // el pedido repetido ya no es aquella solicitud
   return {
     ...p,
     id: null,

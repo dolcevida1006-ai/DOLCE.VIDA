@@ -13,7 +13,7 @@ import { abrirDetalleInsumo } from './stock.js';
 import { abrirDetalleReceta } from './recetas.js';
 import { aplicarTema } from '../tema.js';
 
-const VERSION_APP = '2.4.0';
+const VERSION_APP = '2.7.0';
 
 // Abre Canva con un diseño en blanco de la medida exacta (1588 × 2246 px)
 export const CANVA_PLANTILLA = 'https://www.canva.com/design?create=true&width=1588&height=2246&units=px';
@@ -189,6 +189,8 @@ export default {
           <span class="ayuda">Se manda por WhatsApp cuando confirmas un pedido o una cotización. No aparece en el catálogo público.</span></div>
       </div>
 
+      <button class="tarjeta tocable pag-mapa mt" data-pagina>${icon('tienda', { size: 24 })}<span><b>Mi página de clientes</b><small>Productos, precios, envíos y fechas</small></span>${icon('derecha', { size: 18 })}</button>
+
       ${seccionPlantillas(a)}
 
       <div class="seccion"><h2>${icon('sol', { size: 22 })}Apariencia</h2></div>
@@ -230,6 +232,7 @@ export default {
       if (tipo === 'insumo') abrirDetalleInsumo(ref); else abrirDetalleReceta(ref);
     });
 
+    q('[data-pagina]').onclick = () => { location.hash = '#/pagina'; };
     q('[data-negocio]').addEventListener('change', (e) => { store.setAjustes({ negocio: e.target.value.trim() || 'Dolce.vida' }); toast('Guardado'); });
     q('[data-telneg]').addEventListener('change', (e) => { store.setAjustes({ telefonoNegocio: e.target.value.trim() }); toast('Guardado'); });
     q('[data-insta]').addEventListener('change', (e) => { store.setAjustes({ instagram: e.target.value.trim() }); toast('Guardado'); });

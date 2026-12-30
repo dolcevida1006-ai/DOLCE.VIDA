@@ -74,7 +74,7 @@ export function tarjetaPedido(p, sim = null, i = 0) {
   const info = sim?.porPedido.get(p.id);
   const saldo = saldoPedido(p);
   const activo = ['Pendiente', 'Preparado'].includes(p.estado);
-  const izquierda = activo ? `
+  const izquierda = p.estado === 'Cotización' ? `<div class="swipe-izq"><button class="swipe-accion verde" data-accion="aprobado" data-id="${esc(p.id)}">${icon('check')}Aprobado</button></div>` : activo ? `
     <div class="swipe-izq">
       ${p.estado === 'Pendiente' ? `<button class="swipe-accion miel" data-accion="preparado" data-id="${esc(p.id)}">${icon('pastel')}Listo</button>` : ''}
       <button class="swipe-accion verde" data-accion="entregado" data-id="${esc(p.id)}">${icon('check')}Entregar</button>
@@ -97,6 +97,7 @@ export function tarjetaPedido(p, sim = null, i = 0) {
       <div class="pedido-items">${(p.items || []).map(it => `<span>${esc(textoItem(it))}</span>`).join('')}</div>
       <div class="pedido-pie">
         <div class="pedido-dinero">${dinero(p.total)}${saldo > 0.009 && p.estado !== 'Cotización' ? `<small>Resta ${dinero(saldo)}</small>` : p.estado !== 'Cotización' ? '<small>Pagado ✓</small>' : ''}</div>
+        ${p.estado === 'Cotización' ? `<button class="btn btn-suave btn-chico" data-accion="aprobado" data-id="${esc(p.id)}">${icon('check', { size: 16, trazo: 2.4 })}Marcar aprobado</button>` : ''}
         ${info && activo ? `<div class="pedido-insumos">
             <div>Insumos${info.faltantes.length ? `<small>Falta: ${esc(info.faltantes.map(f => f.insumo.nombre).join(', '))}</small>` : `<small style="color:var(--verde)">Completos</small>`}</div>
             ${anillo(info.porcentaje, { size: 42, grosor: 4.5, color: colorNivel(info.porcentaje) })}
@@ -117,7 +118,11 @@ export function activarTarjetasPedido(raiz) {
 }
 
 export async function accionPedido(accion, id, origen = null) {
-  if (accion === 'preparado') {
+  if (accion === 'aprobado') {
+    const r = acc.cambiarEstado(id, 'Pendiente');
+    vibrar(12);
+    toast(`Pedido aprobado para ${fechaAmigable(r.pedido.fecha).toLowerCase()}`, { duracion: 5000, accion: { label: 'Deshacer', fn: () => acc.cambiarEstado(id, r.anterior) } });
+  } else if (accion === 'preparado') {
     acc.cambiarEstado(id, 'Preparado');
     toast('¡Listo para entregar! 🧁');
   } else if (accion === 'entregado') {
@@ -164,8 +169,8 @@ export function abrirDetallePedido(id) {
       <p class="muted" style="margin-top:-6px">${icon('calendario', { size: 15 })} ${esc(fechaLarga(p.fecha))}${p.hora ? ` · ${hora12(p.hora)}` : ''}</p>
 
       ${p.estado === 'Cotización' ? `
-        <div class="aviso rosa mt">${icon('brillo')}<div><b>Es una cotización</b>Cuando el cliente confirme, conviértela en pedido.
-          <div class="flex mt"><button class="btn btn-primario btn-chico" data-est="Pendiente">${icon('check', { size: 16 })}Confirmar pedido</button>
+        <div class="aviso rosa mt">${icon('brillo')}<div><b>Es una cotización</b>Cuando el cliente te confirme, márcala como aprobada y pasa a tus próximos pedidos.
+          <div class="flex mt"><button class="btn btn-primario btn-chico" data-est="Pendiente">${icon('check', { size: 16 })}Marcar aprobado</button>
           <button class="btn btn-borde btn-chico" data-est="Cancelado">Descartar</button></div></div></div>`
         : p.estado === 'Cancelado' ? `<div class="aviso mt">${icon('alerta')}<div><b>Pedido cancelado</b><button class="btn btn-suave btn-chico" data-est="Pendiente">Reactivar</button></div></div>`
           : `<div class="pasos-estado mt">
@@ -207,7 +212,8 @@ export function abrirDetallePedido(id) {
           <button class="btn btn-borde btn-chico" data-ir="#/stock/super">Ver lista del súper</button></div></div>`
         : `<div class="aviso verde">${icon('check')}<div><b>Tienes todo</b>Los insumos para este pedido ya están apartados.</div></div>`}` : ''}
 
-      ${p.notas ? `<div class="seccion"><h2>Notas</h2></div><div class="aviso rosa">${icon('pedidos')}<div>${esc(p.notas)}</div></div>` : ''}
+      ${p.notas ? `<div class="seccion"><h2>Notas</h2></div><div class="aviso rosa">${icon('pedidos')}<div style="white-space:pre-line">${esc(p.notas).replace(/https:\/\/maps\.google\.com\/\?q=-?[\d.]+,-?[\d.]+/g, u => `<a href="${u}" target="_blank" rel="noopener"><b>Ver en el mapa</b></a>`)}</div></div>` : ''}
+      ${p.solicitudId ? `<p class="tenue" style="font-size:.8rem;margin-top:8px">Llegó de tu página. Tu cliente ve ahí cada cambio de estado, precio o fecha.</p>` : ''}
 
       <div class="seccion"><h2>Acciones</h2></div>
       <div class="rejilla" style="grid-template-columns:1fr 1fr">

@@ -22,6 +22,7 @@ export const pedidosPorCobrar = () => store.get('pedidos')
 function gananciaPorProducto(pedidos) {
   const m = new Map();
   for (const p of pedidos) for (const it of p.items || []) {
+    if (it.cargo) continue;
     const clave = it.recetaId || it.nombre;
     const x = m.get(clave) || { nombre: it.nombre, piezas: 0, venta: 0, ganancia: 0, sinCosto: false };
     const cant = Number(it.cantidad) || 0;

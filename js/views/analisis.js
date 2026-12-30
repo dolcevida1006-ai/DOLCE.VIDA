@@ -6,10 +6,11 @@ import { icon } from '../ui/icons.js';
 import { animarContadores, barra, cargarScript, descargarArchivo, vacio, vibrar } from '../ui/ui.js';
 import { cabecera } from './comun.js';
 import { tabProductos, tabPrecios, tabProduccion, tabGastos, tabClientes } from './analisisPro.js';
+import { tabPagina } from './analisisPagina.js';
 import { gastosEnRango } from '../core/analitica.js';
 
-const TABS = [['resumen', 'Resumen'], ['productos', 'Productos'], ['precios', 'Precios'], ['produccion', 'Producción'], ['gastos', 'Gastos'], ['clientes', 'Clientes']];
-const PRO = { productos: tabProductos, precios: tabPrecios, produccion: tabProduccion, gastos: tabGastos, clientes: tabClientes };
+const TABS = [['resumen', 'Resumen'], ['pagina', 'Página'], ['productos', 'Productos'], ['precios', 'Precios'], ['produccion', 'Producción'], ['gastos', 'Gastos'], ['clientes', 'Clientes']];
+const PRO = { productos: tabProductos, precios: tabPrecios, produccion: tabProduccion, gastos: tabGastos, clientes: tabClientes, pagina: tabPagina };
 const barraTabs = (actual) => `<nav class="tabs-analisis" aria-label="Secciones de análisis">${TABS.map(([v, t]) => `<a href="#/analisis/${v}" class="${v === actual ? 'activo' : ''}" ${v === actual ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 
 const CHART = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
@@ -110,6 +111,7 @@ export default {
     // Top productos
     const prod = new Map();
     for (const p of entregados) for (const it of p.items || []) {
+      if (it.cargo) continue;
       const k = it.nombre;
       const x = prod.get(k) || { nombre: k, unidades: 0, ventas: 0, ganancia: 0 };
       x.unidades += it.cantidad; x.ventas += it.cantidad * it.precio; x.ganancia += it.cantidad * (it.precio - (it.costo || 0));
@@ -199,7 +201,8 @@ export default {
 };
 
 function exportarCSV(desde, hasta) {
-  const celda = (v) => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const celda = (v) => { let t = String(v ?? ''); if (typeof v === 'string' && /^[=+\-@]/.test(t)) t = `'${t}`; // lo escribe el cliente: que Excel no lo tome como fórmula
+     return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const filas = [['Fecha', 'Hora', 'Cliente', 'Estado', 'Producto', 'Presentación', 'Cantidad', 'Precio', 'Importe', 'Costo', 'Ganancia', 'Total pedido', 'Pagado']];
   for (const p of store.get('pedidos').filter(x => x.fecha >= desde && x.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha))) {
     const pagado = (p.pagos || []).reduce((a, x) => a + x.monto, 0);

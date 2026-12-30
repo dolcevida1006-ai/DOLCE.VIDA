@@ -1,6 +1,6 @@
 import { store } from '../core/store.js';
 import { dinero, esc, hoyISO, sumarDias, nuevoId, normalizarTexto } from '../core/format.js';
-import { costoPresentacion, mapa, margenDe, ESTADOS } from '../core/calc.js';
+import { costoALaMedida, costoPresentacion, mapa, margenDe, ESTADOS } from '../core/calc.js';
 import * as acc from '../core/actions.js';
 import { icon } from '../ui/icons.js';
 import { confeti, toast, vibrar, vacio } from '../ui/ui.js';
@@ -10,6 +10,9 @@ import { abrirCotizacion, abrirWhatsApp, textoPedido } from './cotizacion.js';
 function nuevoItem() {
   return { id: nuevoId('l'), recetaId: '', presentacionId: '', cantidad: 1, precio: 0, precioTocado: false };
 }
+
+/** Renglón sin presentación del recetario: viene de la página, es un cargo (envío) o es de antes */
+const esLibre = (it) => !!(it.libre || (!it.recetaId && it.nombre));
 
 export default {
   nav: 'pedidos',
@@ -33,7 +36,7 @@ export default {
     let telefono = store.byId('clientes', f.clienteId)?.telefono || '';
     let anticipo = '';
 
-    if (!recetas.length) {
+    if (!recetas.length && !f.items.some(esLibre)) {
       el.innerHTML = `${cabeceraVolver('Nuevo pedido')}<div class="tarjeta">${vacio({ icono: 'recetas', titulo: 'Primero crea una receta', texto: 'Los pedidos se arman con los productos de tu recetario.', accion: '<a class="btn btn-primario" href="#/receta/nueva">Crear receta</a>' })}</div>`;
       activarVolver(el);
       return;
@@ -58,6 +61,7 @@ export default {
         <div class="seccion"><h2>Productos</h2></div>
         <div data-items></div>
         <button type="button" class="btn btn-suave btn-bloque" data-agregar>${icon('plus', { size: 18 })}Agregar producto</button>
+        <button type="button" class="btn btn-texto btn-bloque" data-cargo>Agregar envío u otro cargo</button>
 
         <div class="seccion"><h2>Entrega</h2></div>
         <div class="tarjeta">
@@ -98,6 +102,14 @@ export default {
 
     const pintarItems = () => {
       contItems.innerHTML = f.items.map((it, i) => {
+        if (esLibre(it)) return `<div class="renglon-editable" data-i="${i}">
+          <div class="cab-r"><input class="entrada" data-nombre maxlength="80" placeholder="Ej. Envío a domicilio" aria-label="Concepto" value="${esc(it.nombre)}" style="flex:1">
+            ${f.items.length > 1 ? `<button type="button" class="btn-quitar" data-quitar aria-label="Quitar">${icon('x', { size: 16 })}</button>` : ''}</div>
+          ${it.presentacion ? `<p class="muted" style="font-size:.86rem;margin:0 2px 10px">${esc(it.presentacion)}</p>` : ''}
+          <div class="fila" style="align-items:flex-end">
+            ${it.cargo ? '' : `<div class="campo" style="margin:0"><label>Cantidad</label><input type="number" inputmode="decimal" min="0" step="any" value="${esc(it.cantidad)}" data-cant></div>`}
+            <div class="campo" style="margin:0"><label>Precio</label><div class="prefijo"><span>$</span><input type="number" inputmode="decimal" min="0" step="any" value="${esc(it.precio)}" data-precio></div></div></div>
+          <div data-linea class="mt" style="font-size:.84rem"></div></div>`;
         const r = recetaDe(it);
         return `<div class="renglon-editable" data-i="${i}">
           <div class="cab-r">
@@ -129,6 +141,12 @@ export default {
         const it = f.items[Number(row.dataset.i)];
         const r = recetaDe(it); const p = presDe(it);
         const linea = row.querySelector('[data-linea]');
+        if (esLibre(it)) {
+          const c = Number(it.cantidad) || 0, pr = Number(it.precio) || 0, cu = it.porciones != null && r ? costoALaMedida(it, r, insumosMap) : Number(it.costo) || 0, m = margenDe(pr, cu);
+          total += c * pr; costo += c * cu;
+          linea.innerHTML = cu > 0 ? `<div class="flex entre"><span class="muted">Subtotal <b style="color:var(--tinta)">${dinero(c * pr)}</b> · costo ${dinero(cu * c)}</span><span class="etiqueta ${m < 0 ? 'rojo' : m < 25 ? 'miel' : 'verde'}">${m < 0 ? 'Pérdida' : `${Math.round(m)}% ganancia`}</span></div>` : '';
+          return;
+        }
         if (!r || !p || !linea) return;
         const cu = costoPresentacion(r, p, insumosMap);
         const sub = (Number(it.cantidad) || 0) * (Number(it.precio) || 0);
@@ -164,6 +182,7 @@ export default {
     contItems.addEventListener('input', (e) => {
       const row = e.target.closest('[data-i]'); if (!row) return;
       const it = f.items[Number(row.dataset.i)];
+      if (e.target.matches('[data-nombre]')) it.nombre = e.target.value;
       if (e.target.matches('[data-cant]')) it.cantidad = parseFloat(e.target.value) || 0;
       if (e.target.matches('[data-precio]')) { it.precio = parseFloat(e.target.value) || 0; it.precioTocado = true; }
       actualizarTotales();
@@ -188,6 +207,12 @@ export default {
     });
     $('[data-agregar]').onclick = () => { f.items.push(nuevoItem()); pintarItems(); contItems.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
+    $('[data-cargo]').onclick = () => {
+      if (f.items.length === 1 && !esLibre(f.items[0]) && !f.items[0].recetaId) f.items = [];
+      f.items.push({ id: nuevoId('l'), libre: true, cargo: true, recetaId: '', presentacionId: '', nombre: 'Envío a domicilio', presentacion: '', cantidad: 1, precio: 0 }); pintarItems();
+      contItems.lastElementChild.querySelector('[data-precio]').select();
+    };
+
     $('#f-cliente').addEventListener('change', () => {
       const c = store.get('clientes').find(x => normalizarTexto(x.nombre) === normalizarTexto($('#f-cliente').value));
       if (c) { f.clienteId = c.id; if (c.telefono && !$('#f-tel').value) $('#f-tel').value = c.telefono; } else f.clienteId = null;
@@ -202,7 +227,7 @@ export default {
       f.hora = $('#f-hora').value;
       f.estado = $('#f-estado').value;
       f.notas = $('#f-notas').value.trim();
-      const items = f.items.filter(it => it.recetaId && it.presentacionId && Number(it.cantidad) > 0)
+      const items = f.items.filter(it => (esLibre(it) ? String(it.nombre).trim() : it.recetaId && it.presentacionId) && Number(it.cantidad) > 0)
         .map(({ precioTocado, ...it }) => ({ ...it, cantidad: Number(it.cantidad), precio: Number(it.precio) || 0 }));
       if (!f.cliente) { toast('Escribe el nombre del cliente', { tipo: 'error' }); $('#f-cliente').focus(); return null; }
       if (!items.length) { toast('Agrega al menos un producto', { tipo: 'error' }); return null; }

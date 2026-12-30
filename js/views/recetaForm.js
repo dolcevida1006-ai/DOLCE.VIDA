@@ -79,7 +79,7 @@ export default {
         <div class="chips" style="margin:6px 0 4px" data-alergenos></div>
         <p class="tenue" style="font-size:.76rem;margin-bottom:12px">Los marcados en automático salen de los ingredientes. Toca otros si los lleva.</p>
         <div class="campo"><label>Descripción para clientes</label><textarea data-desc placeholder="Ej. Bizcocho húmedo de vainilla con betún de queso crema">${esc(r.descripcion || '')}</textarea></div>
-        <div class="flex entre"><span><b>Mostrar en el catálogo</b><br><small class="muted">Tus clientes lo verán con foto y precio</small></span>
+        <div class="flex entre"><span><b>Mostrar a clientes</b><br><small class="muted">En tu página y en el menú PDF</small></span>
           <label class="interruptor"><input type="checkbox" data-catalogo ${r.enCatalogo !== false ? 'checked' : ''}><span></span></label></div>
       </div>
 

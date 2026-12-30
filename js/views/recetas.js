@@ -79,7 +79,8 @@ export function abrirDetalleReceta(id) {
         <p class="tenue" style="font-size:.78rem">La barra muestra qué ingrediente pesa más en el costo.</p>
       </div>
 
-      ${r.activa === false ? `<div class="aviso mt2">${icon('pausa')}<div><b>Producto pausado</b>No aparece al crear pedidos, en el catálogo ni en los cálculos de precio y producción. Tu historial se conserva.</div></div>` : ''}
+      ${r.activa === false ? `<div class="aviso mt2">${icon('pausa')}<div><b>Producto pausado</b>No aparece al crear pedidos, en tu página, en el menú PDF ni en los cálculos de precio y producción. Tu historial se conserva.</div></div>` : ''}
+      ${r.activa === false ? '' : `<div class="tarjeta mt2 flex entre" style="box-shadow:none;background:var(--tarjeta-2)"><span><b>Mostrar a clientes</b><br><small class="muted">En tu página y en el menú PDF</small></span><label class="interruptor"><input type="checkbox" role="switch" data-clientes aria-label="Mostrar a clientes" ${r.enCatalogo !== false ? 'checked' : ''}><span></span></label></div>`}
       <button class="btn btn-primario btn-bloque mt2" data-cocinar>${icon('batidor', { size: 18 })}Cocinar paso a paso</button>
       <div class="rejilla mt" style="grid-template-columns:1fr 1fr 1fr">
         <button class="btn btn-borde" data-editar>${icon('editar', { size: 18 })}Editar</button>
@@ -96,6 +97,7 @@ export function abrirDetalleReceta(id) {
       } catch { toast('No se pudo leer esa imagen. Prueba con otra.', { tipo: 'error' }); }
     };
     c.querySelectorAll('[data-escala]').forEach(b => b.onclick = () => { escala = Number(b.dataset.escala); vibrar(4); pintar(); });
+    c.querySelector('[data-clientes]')?.addEventListener('change', (e) => { const v = e.target.checked; acc.guardarReceta({ ...r, enCatalogo: v }); toast(v ? `${r.nombre} ya se muestra en la página y en el menú PDF` : `${r.nombre} ya no se muestra en la página ni en el menú PDF`); });
     c.querySelector('[data-activa]').onclick = () => {
       const activa = r.activa === false;
       acc.guardarReceta({ ...r, activa });

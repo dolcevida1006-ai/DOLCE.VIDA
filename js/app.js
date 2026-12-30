@@ -4,10 +4,11 @@
 import { store } from './core/store.js';
 import { icon } from './ui/icons.js';
 import { hoyISO } from './core/format.js';
-import { cerrarTodosLosSheets, cerrarSwipe } from './ui/ui.js';
+import { cerrarTodosLosSheets, cerrarSwipe, toast, vibrar } from './ui/ui.js';
 import { ruta, parsear } from './router.js';
 import { aplicarTema } from './tema.js';
 import { arrancarNube } from './sesion.js';
+import { iniciarConexion } from './core/conexion.js';
 import { pintarLogin } from './views/login.js';
 
 import inicio from './views/inicio.js';
@@ -20,8 +21,10 @@ import analisis from './views/analisis.js';
 import clientes from './views/clientes.js';
 import ajustes from './views/ajustes.js';
 import cocina from './views/cocina.js';
+import pagina from './views/pagina.js';
+import { porResponder } from './views/solicitudes.js';
 
-const VISTAS = { inicio, pedidos, pedido: pedidoForm, stock, recetas, receta: recetaForm, analisis, clientes, ajustes, cocina };
+const VISTAS = { inicio, pedidos, pedido: pedidoForm, stock, recetas, receta: recetaForm, analisis, clientes, ajustes, cocina, pagina };
 
 const NAV = [
   ['inicio', 'Inicio', 'home'],
@@ -57,7 +60,7 @@ function actualizarNav(vista) {
   if (!nav) crearNav();
   nav.classList.toggle('escondida', !!vista.sinNav);
   nav.querySelectorAll('a').forEach(a => a.classList.toggle('activo', a.dataset.nav === vista.nav));
-  const pendientes = store.get('pedidos').filter(p => ['Pendiente', 'Preparado'].includes(p.estado) && p.fecha <= hoyISO()).length;
+  const pendientes = store.get('pedidos').filter(p => ['Pendiente', 'Preparado'].includes(p.estado) && p.fecha <= hoyISO()).length + porResponder().length;
   const insignia = nav.querySelector('[data-nav="pedidos"] .insignia');
   if (pendientes && !insignia) nav.querySelector('[data-nav="pedidos"]').insertAdjacentHTML('beforeend', `<span class="insignia">${pendientes}</span>`);
   else if (insignia) { if (pendientes) insignia.textContent = pendientes; else insignia.remove(); }
@@ -129,6 +132,14 @@ function mostrarApp() {
 store.init();
 aplicarTema();
 store.on((m) => { if (m.col === 'ajustes') aplicarTema(); });
+iniciarConexion(toast);
+// Aviso cuando llega una solicitud con la app abierta
+let conocidas = null;
+store.on((m) => {
+  if (m.col !== 'solicitudes') return;
+  const hoy = porResponder(), nueva = conocidas && hoy.find(s => !conocidas.has(s.id)); conocidas = new Set([...(conocidas || []), ...hoy.map(s => s.id)]);
+  if (nueva && listo) { vibrar([12, 60, 12]); toast(`${nueva.nombre} te pidió una cotización`, { duracion: 7000, accion: { label: 'Ver', fn: () => { location.hash = '#/pedidos/cotizaciones'; } } }); }
+});
 
 arrancarNube({
   listo: mostrarApp,

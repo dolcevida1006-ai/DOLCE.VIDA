@@ -1,16 +1,18 @@
 // Catálogo para clientes:
 //  · Imagen/PDF con fotos y precios (funciona sin nube, para mandar por WhatsApp)
 //  · Página en línea donde el cliente arma su pedido (requiere la nube)
-//  · Solicitudes que llegan desde esa página → se convierten en cotización
+//  · Las solicitudes que llegan desde ahí se atienden en Pedidos (solicitudes.js)
 import { store } from '../core/store.js';
 import * as nube from '../core/cloud.js';
-import { dinero, esc, fechaAmigable, hoyISO, nuevoId } from '../core/format.js';
+import { dinero, esc, fechaAmigable } from '../core/format.js';
 import { mapa } from '../core/calc.js';
 import { alergenosDe } from '../core/analitica.js';
-import * as acc from '../core/actions.js';
 import { icon } from '../ui/icons.js';
-import { abrirSheet, confirmar, copiarTexto, descargarArchivo, toast } from '../ui/ui.js';
-import { abrirWhatsApp, capturarHTML, pdfDeCanvas, textoPedido } from './cotizacion.js';
+import { abrirSheet, copiarTexto, descargarArchivo, toast } from '../ui/ui.js';
+import { DOC_ACCESO, DOC_PAGINA } from '../core/pagina.js';
+import { compartirPagina } from './pagina.js';
+import { paginaPublicada, seVende } from '../core/conexion.js';
+import { capturarHTML, pdfDeCanvas } from './cotizacion.js';
 
 const DEGRADADOS = ['#F3A3BA,#D0688A', '#C9B3F0,#9B7FD1', '#FFC7A8,#E8907A', '#A8DCC2,#5FAE86', '#F6D28B,#E09A35', '#F7B6D2,#C77DB5'];
 
@@ -18,7 +20,7 @@ const DEGRADADOS = ['#F3A3BA,#D0688A', '#C9B3F0,#9B7FD1', '#FFC7A8,#E8907A', '#A
 export function productosCatalogo() {
   const insumos = mapa(store.get('insumos'));
   return store.get('recetas')
-    .filter(r => r.activa !== false && r.enCatalogo !== false && (r.presentaciones || []).some(p => p.precio > 0))
+    .filter(r => seVende(r) && (r.presentaciones || []).some(p => p.precio > 0))
     .sort((a, b) => (b.foto ? 1 : 0) - (a.foto ? 1 : 0) || a.nombre.localeCompare(b.nombre))
     .map((r, i) => ({
       id: String(r.id), nombre: r.nombre.trim(), descripcion: r.descripcion || '', foto: r.foto || null, orden: i,
@@ -73,7 +75,7 @@ async function publicar() {
   const productos = productosCatalogo();
   const a = store.ajustes;
   const info = { id: '_info', negocio: a.negocio || 'Dolce.vida', telefono: a.telefonoNegocio || '', instagram: a.instagram || '', condiciones: a.condiciones || '', anticipoPct: a.anticipoPct ?? 50, actualizado: Date.now() };
-  await nube.reemplazarTodo({ catalogo: [info, ...productos] }, ['catalogo']);
+  await nube.reemplazarTodo({ catalogo: [info, ...productos] }, ['catalogo'], [DOC_PAGINA, DOC_ACCESO]);
   store.setAjustes({ catalogoPublicado: Date.now() });
 }
 
@@ -84,7 +86,11 @@ export function abrirCatalogo() {
   const sheet = abrirSheet({
     alto: 'full', titulo: 'Catálogo para clientes', subtitulo: `${productos.length} productos con precio`,
     contenido: `
-      <div class="seccion" style="margin-top:0"><h2>${icon('enlace', { size: 22 })}En línea</h2></div>
+      <div class="seccion" style="margin-top:0"><h2>${icon('tienda', { size: 22 })}Tu página</h2></div>
+      <div class="tarjeta"><p style="font-size:.9rem">La pastelería en 3D: tus clientes eligen, ven el precio con envío y te mandan su solicitud.</p>
+        <div class="fila mt"><button class="btn btn-primario" data-mipagina>${icon('editar', { size: 18 })}Editar</button>${paginaPublicada() ? `<button class="btn btn-borde" data-comparte-pagina>${icon('compartir', { size: 18 })}Compartir</button>` : ''}</div></div>
+
+      <details class="mt"><summary class="etq" style="padding:10px 2px;cursor:pointer">Catálogo sencillo, sin 3D</summary>
       ${enNube ? `<div class="tarjeta">
           <p style="font-size:.9rem">Tus clientes abren el enlace, ven fotos y precios, arman su pedido y te llega aquí como solicitud.</p>
           <p class="tenue mt" style="font-size:.8rem">${a.catalogoPublicado ? `Última actualización: ${esc(fechaAmigable(new Date(a.catalogoPublicado).toISOString().slice(0, 10)))}. Vuelve a publicar cuando cambies fotos o precios.` : 'Aún no lo publicas.'}</p>
@@ -94,6 +100,7 @@ export function abrirCatalogo() {
             <button class="btn btn-borde" data-compartir-enlace>${icon('compartir', { size: 18 })}Compartir</button></div>` : ''}
         </div>`
         : `<div class="aviso">${icon('nubeOff')}<div><b>Necesita la nube</b>Para que tus clientes vean el catálogo desde su teléfono y te manden pedidos, primero activa la nube en Ajustes. Mientras, puedes mandar el menú como imagen.</div></div>`}
+      </details>
 
       <div class="seccion"><h2>${icon('compartir', { size: 22 })}Como imagen</h2></div>
       <p class="muted" style="font-size:.85rem;margin:-4px 0 10px">Para mandarlo por WhatsApp o subirlo a tus historias. Funciona sin internet.</p>
@@ -104,6 +111,8 @@ export function abrirCatalogo() {
       <button class="btn btn-primario" data-img>${icon('compartir', { size: 18 })}Compartir imagen</button></div>`,
   });
   const q = (s) => sheet.el.querySelector(s);
+  q('[data-mipagina]').onclick = () => { sheet.cerrar(); location.hash = '#/pagina'; };
+  q('[data-comparte-pagina]')?.addEventListener('click', compartirPagina);
   requestAnimationFrame(() => {
     const caja = q('[data-prev]');
     caja.innerHTML = `<div class="cot-escala">${htmlMenu(productos, a)}</div>`;
@@ -136,54 +145,3 @@ export function abrirCatalogo() {
     await copiarTexto(url); toast('Enlace copiado');
   });
 }
-
-// ---------------------------------------------------------------------
-// Solicitudes que llegan del catálogo
-// ---------------------------------------------------------------------
-export function abrirSolicitudes() {
-  let off = null;
-  const sheet = abrirSheet({ alto: 'full', titulo: 'Pedidos desde el catálogo', contenido: '<div data-c></div>', onClose: () => off?.() });
-  const pintar = () => {
-    const lista = store.solicitudes || [];
-    if (!lista.length) { sheet.cerrar(); return; }
-    sheet.cuerpo.querySelector('[data-c]').innerHTML = lista.map(s => {
-      const total = (s.items || []).reduce((a, it) => a + it.cantidad * it.precio, 0);
-      return `<div class="tarjeta mb">
-        <div class="flex entre"><b style="font-size:1.05rem">${esc(s.nombre)}</b><span class="tenue" style="font-size:.78rem">${esc(new Date(s.creado).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</span></div>
-        <p class="muted" style="font-size:.85rem">${s.telefono ? `📱 ${esc(s.telefono)} · ` : ''}para el ${esc(fechaAmigable(s.fecha || hoyISO()))}</p>
-        <div class="mt">${(s.items || []).map(it => `<div class="flex entre" style="font-size:.9rem;padding:3px 0"><span>${it.cantidad} × ${esc(it.nombre)} <span class="tenue">· ${esc(it.presentacion)}</span></span><b>${dinero(it.cantidad * it.precio)}</b></div>`).join('')}</div>
-        ${s.notas ? `<div class="aviso rosa mt" style="font-size:.85rem">${icon('pedidos')}<div>${esc(s.notas)}</div></div>` : ''}
-        <div class="flex entre mt"><span class="tenue">Total</span><b style="font-size:1.1rem">${dinero(total)}</b></div>
-        <div class="rejilla mt" style="grid-template-columns:auto 1fr">
-          <button class="btn btn-texto" data-descartar="${esc(s.id)}" aria-label="Descartar">${icon('basura', { size: 18 })}</button>
-          <button class="btn btn-primario" data-aceptar="${esc(s.id)}">${icon('whatsapp', { size: 18 })}Aceptar y pedir anticipo</button></div>
-        <p class="tenue" style="font-size:.75rem;margin-top:6px">Se crea la cotización y se abre WhatsApp con el total, el anticipo y tus datos de pago. Cuando te pague, registra el anticipo en el pedido y confírmalo.</p>
-      </div>`;
-    }).join('');
-    const buscar = (id) => lista.find(x => x.id === id);
-    sheet.cuerpo.querySelectorAll('[data-aceptar]').forEach(b => b.onclick = async () => {
-      const s = buscar(b.dataset.aceptar);
-      // El precio siempre sale de tus recetas (no del que mandó el navegador del cliente)
-      const items = (s.items || []).map(it => {
-        const r = store.byId('recetas', it.recetaId);
-        const pres = r?.presentaciones?.find(p => p.id === it.presentacionId);
-        return r && pres ? { id: nuevoId('it'), recetaId: r.id, presentacionId: pres.id, nombre: r.nombre, presentacion: pres.nombre, cantidad: Math.max(1, Math.round(Number(it.cantidad) || 1)), precio: pres.precio } : null;
-      }).filter(Boolean);
-      if (!items.length) { toast('Esos productos ya no existen en tus recetas', { tipo: 'error' }); return; }
-      const p = acc.guardarPedido({ cliente: s.nombre, items, fecha: s.fecha || hoyISO(), hora: s.hora || '12:00', notas: s.notas || '', estado: 'Cotización' }, { telefono: s.telefono });
-      // WhatsApp se abre antes de esperar a la nube: iPhone bloquea ventanas que no salen directo del toque
-      if (s.telefono) abrirWhatsApp(s.telefono, textoPedido(p));
-      await nube.borrar('solicitudes', s.id).catch(() => {});
-      toast(`Cotización creada para ${s.nombre}`);
-      sheet.cerrar();
-      location.hash = `#/pedido/${encodeURIComponent(p.id)}`;
-    });
-    sheet.cuerpo.querySelectorAll('[data-descartar]').forEach(b => b.onclick = async () => {
-      if (!(await confirmar({ titulo: 'Descartar solicitud', mensaje: 'Se borrará este pedido del catálogo.', ok: 'Descartar', peligro: true }))) return;
-      await nube.borrar('solicitudes', b.dataset.descartar).catch(() => toast('No se pudo borrar. Revisa tu conexión.', { tipo: 'error' }));
-    });
-  };
-  pintar();
-  off = store.on((m) => { if (m.col === 'solicitudes') pintar(); });
-}
-

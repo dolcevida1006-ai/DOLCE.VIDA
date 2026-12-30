@@ -7,7 +7,7 @@ import { animarContadores, vacio } from '../ui/ui.js';
 import { cabecera, tarjetaPedido, activarTarjetasPedido, colorPedido, ir } from './comun.js';
 import { estadoSync } from './sync.js';
 import { alertasPendientes, abrirAlertaPrecio } from './alertas.js';
-import { abrirSolicitudes } from './catalogo.js';
+import { porResponder } from './solicitudes.js';
 import { abrirVentas, abrirGanancia, abrirPorEntregar, abrirPorCobrar, entregadosDelMes, pedidosPorCobrar } from './resumenes.js';
 
 export default {
@@ -37,7 +37,7 @@ export default {
 
     const negocio = esc(s.ajustes.negocio || 'Dolce.vida');
     const alertas = alertasPendientes();
-    const solicitudes = store.solicitudes || [];
+    const solicitudes = porResponder();
 
     el.innerHTML = `
       ${cabecera({
@@ -55,7 +55,7 @@ export default {
         <button class="btn btn-suave btn-chico" data-ir="#/ajustes/revision">Revisar ahora</button></div></div>`
         : problemas.length ? `<button class="aviso mb" style="width:100%;text-align:left" data-ir="#/ajustes/revision">${icon('revisar')}<div><b>${problemas.length} cosa${problemas.length > 1 ? 's' : ''} por revisar en tus datos</b>Precios faltantes, cantidades raras o productos con pérdida.</div>${icon('derecha', { size: 18 })}</button>` : ''}
 
-      ${solicitudes.length ? `<button class="aviso verde mb" style="width:100%;text-align:left" data-solicitudes>${icon('regalo')}<div><b>${solicitudes.length} pedido${solicitudes.length > 1 ? 's' : ''} nuevo${solicitudes.length > 1 ? 's' : ''} desde tu catálogo</b>${esc(solicitudes.slice(0, 3).map(x => x.nombre).join(', '))}</div>${icon('derecha', { size: 18 })}</button>` : ''}
+      ${solicitudes.length ? `<button class="aviso verde mb" style="width:100%;text-align:left" data-solicitudes>${icon('regalo')}<div><b>${solicitudes.length} solicitud${solicitudes.length > 1 ? 'es' : ''} de tu página por responder</b>${esc(solicitudes.slice(0, 3).map(x => x.nombre).join(', '))}</div>${icon('derecha', { size: 18 })}</button>` : ''}
       ${alertas.length ? `<button class="aviso rojo mb" style="width:100%;text-align:left" data-alerta="${esc(alertas[0].insumo.id)}">${icon('alerta')}<div><b>${esc(alertas[0].insumo.nombre)} subió ${Math.round(alertas[0].subida * 100)}%</b>Afecta a ${alertas[0].afectados.length} producto${alertas[0].afectados.length > 1 ? 's' : ''}${alertas.length > 1 ? ` · y ${alertas.length - 1} insumo${alertas.length > 2 ? 's' : ''} más` : ''}. Toca para ajustar precios.</div>${icon('derecha', { size: 18 })}</button>` : ''}
 
       <div class="kpis escalonar">
@@ -120,7 +120,7 @@ export default {
     const resumenes = { ventas: abrirVentas, ganancia: abrirGanancia, entregar: abrirPorEntregar, cobrar: abrirPorCobrar };
     el.querySelectorAll('[data-resumen]').forEach(b => b.addEventListener('click', () => resumenes[b.dataset.resumen]()));
     el.querySelector('[data-alerta]')?.addEventListener('click', (e) => abrirAlertaPrecio(e.currentTarget.dataset.alerta));
-    el.querySelector('[data-solicitudes]')?.addEventListener('click', abrirSolicitudes);
+    el.querySelector('[data-solicitudes]')?.addEventListener('click', () => ir('#/pedidos/cotizaciones'));
     el.querySelector('[data-mas-insumos]')?.addEventListener('click', (e) => { el.querySelectorAll('.insumo-extra').forEach(x => { x.hidden = false; }); e.currentTarget.remove(); });
     el.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.ir === '#/ajustes/revision') store.migradoAhora = false;

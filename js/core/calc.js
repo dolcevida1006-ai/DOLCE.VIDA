@@ -45,6 +45,9 @@ export function costoPresentacion(receta, pres, insumosMap) {
   return costoPorPorcion(receta, insumosMap) * (Number(pres.porciones) || 0) + costoExtras(pres.extras, insumosMap);
 }
 
+/** Costo de UNA unidad de lo que pidieron en la página: lleva sus propias porciones y empaque */
+export const costoALaMedida = (item, receta, insumosMap) => costoPorPorcion(receta, insumosMap) * (Number(item.porciones) || 0) + costoExtras(item.extras, insumosMap);
+
 export function precioSugerido(costo, margen = 70) {
   const p = costo * (1 + margen / 100);
   return p >= 100 ? Math.ceil(p / 10) * 10 : Math.ceil(p);
@@ -80,12 +83,12 @@ export function consumoItem(item, recetasMap, destino = new Map()) {
   const receta = recetasMap.get(item.recetaId);
   if (!receta) return destino;
   const pres = (receta.presentaciones || []).find(x => x.id === item.presentacionId);
-  const porciones = pres ? Number(pres.porciones) || 0 : 1;
+  const porciones = item.porciones != null ? Number(item.porciones) || 0 : pres ? Number(pres.porciones) || 0 : 1;
   const factor = (porciones * (Number(item.cantidad) || 0)) / (Number(receta.rinde) || 1);
   for (const ing of receta.ingredientes || []) {
     destino.set(ing.insumoId, (destino.get(ing.insumoId) || 0) + (Number(ing.cantidad) || 0) * factor);
   }
-  for (const e of pres?.extras || []) {
+  for (const e of item.extras || pres?.extras || []) {
     destino.set(e.insumoId, (destino.get(e.insumoId) || 0) + (Number(e.cantidad) || 0) * (Number(item.cantidad) || 0));
   }
   return destino;
@@ -188,8 +191,8 @@ export function planProduccion(state, dias = 1) {
       const key = receta.id;
       if (!grupos.has(key)) grupos.set(key, { receta, porciones: 0, detalle: new Map(), pedidos: new Set() });
       const g = grupos.get(key);
-      g.porciones += (Number(pres?.porciones) || 1) * (Number(it.cantidad) || 0);
-      const nombre = pres?.nombre || 'Pieza';
+      g.porciones += (Number(it.porciones ?? pres?.porciones) || 1) * (Number(it.cantidad) || 0);
+      const nombre = it.porciones != null ? String(it.presentacion).split(',')[0] : pres?.nombre || 'Pieza';
       g.detalle.set(nombre, (g.detalle.get(nombre) || 0) + (Number(it.cantidad) || 0));
       g.pedidos.add(p.id);
     }

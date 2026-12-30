@@ -35,6 +35,33 @@ service cloud.firestore {
         && request.resource.data.creado is int;
     }
 
+    // En qué va cada solicitud (sin nombre, teléfono ni dirección). Cada una tiene una clave larga
+    // al azar: quien la tiene puede abrir ESA, pero nadie puede pedir la lista
+    match /negocios/{negocio}/seguimiento/{id} {
+      allow get: if true;
+      allow list, write: if permitido();
+    }
+
+    // Visitas a la página: el visitante solo puede anotar la suya, nunca leer nada
+    match /negocios/{negocio}/visitas/{id} {
+      function texto(t, n) { return t is string && t.size() <= n; }
+      function numero(x, tope) { return x is int && x >= 0 && x <= tope; }
+      function visitaValida() {
+        let d = request.resource.data;
+        return negocio == 'dolce-vida'
+          && d.keys().hasOnly(['id', 'v', 'inicio', 'fin', 'paso', 'ultimo', 'total', 'vistos', 'pedido', 'equipo', 'origen', 'solicitud'])
+          && d.keys().hasAll(['id', 'v', 'inicio', 'fin', 'paso', 'ultimo', 'total', 'vistos', 'pedido', 'equipo', 'origen', 'solicitud'])
+          && d.id == id && id.size() <= 60 && texto(d.v, 40) && d.v.size() >= 20
+          && d.inicio is int && d.inicio > request.time.toMillis() - 172800000 && d.inicio < request.time.toMillis() + 86400000
+          && d.fin is int && d.fin >= d.inicio && d.fin < d.inicio + 172800000
+          && numero(d.paso, 10) && numero(d.ultimo, 10) && numero(d.total, 9999999)
+          && texto(d.vistos, 300) && texto(d.pedido, 300) && texto(d.equipo, 12) && texto(d.origen, 40) && texto(d.solicitud, 120);
+      }
+      allow read, delete: if permitido();
+      allow create: if visitaValida();
+      allow update: if visitaValida() && request.resource.data.v == resource.data.v && request.resource.data.inicio == resource.data.inicio;
+    }
+
     // Todo lo demás, cerrado
     match /{document=**} {
       allow read, write: if false;

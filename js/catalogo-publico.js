@@ -41,7 +41,7 @@ async function cargar() {
   const snap = await fs.getDocs(fs.collection(db, 'negocios', negocioId, 'catalogo'));
   const docs = snap.docs.map(d => d.data());
   info = docs.find(d => d.id === '_info') || {};
-  productos = docs.filter(d => d.id !== '_info');
+  productos = docs.filter(d => !String(d.id).startsWith('_'));
 }
 
 function pintarMenu() {

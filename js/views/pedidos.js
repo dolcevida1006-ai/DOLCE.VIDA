@@ -4,6 +4,8 @@ import { pedidosActivos, simularStock, costoPedido } from '../core/calc.js';
 import { icon } from '../ui/icons.js';
 import { activarSegmentado, segmentado, toast, vacio, vibrar } from '../ui/ui.js';
 import { abrirEnCalendario, calendario } from '../core/ics.js';
+import { activarSolicitudes, porResponder, tarjetasSolicitud } from './solicitudes.js';
+import { paginaPublicada } from '../core/conexion.js';
 import { cabecera, tarjetaPedido, activarTarjetasPedido, colorPedido, ir } from './comun.js';
 
 // Estado de la vista que sobrevive a los re-render
@@ -64,7 +66,10 @@ function vistaCalendario(s, sim) {
 
 function vistaCotizaciones(s) {
   const lista = s.pedidos.filter(p => p.estado === 'Cotización' && coincide(p, ui.busqueda)).sort((a, b) => (b.creado || 0) - (a.creado || 0));
-  if (!lista.length) return vacio({ icono: 'pdf', titulo: 'Sin cotizaciones', texto: 'Al crear un pedido puedes guardarlo como cotización y mandarla por WhatsApp o PDF.' });
+  const q = normalizarTexto(ui.busqueda), nuevas = porResponder().filter(x => !q || normalizarTexto(x.nombre).includes(q));
+  if (nuevas.length) return `<div class="seccion"><h2>Por responder <span class="contador">${nuevas.length}</span></h2></div><div class="lista escalonar" data-solicitudes>${tarjetasSolicitud(nuevas)}</div>
+    ${lista.length ? `<div class="seccion"><h2>Esperando al cliente <span class="contador">${lista.length}</span></h2></div><div class="lista escalonar">${lista.map((p, i) => tarjetaPedido(p, null, i)).join('')}</div>` : ''}`;
+  if (!lista.length) return vacio({ icono: 'pdf', titulo: 'Sin cotizaciones', texto: paginaPublicada() ? 'Lo que pidan en tu página aparece aquí en cuanto lo mandan. También puedes guardar un pedido como cotización.' : 'Cuando publiques tu página, aquí llegará lo que te pidan. También puedes guardar un pedido como cotización.' });
   return `<div class="lista escalonar">${lista.map((p, i) => tarjetaPedido(p, null, i)).join('')}</div>`;
 }
 
@@ -98,7 +103,7 @@ export default {
     if (params[0] && ['proximos', 'calendario', 'cotizaciones', 'historial'].includes(params[0])) ui.tab = params[0];
     const s = store.state;
     const sim = simularStock(s);
-    const nCot = s.pedidos.filter(p => p.estado === 'Cotización').length;
+    const nuevas = porResponder(), nCot = s.pedidos.filter(p => p.estado === 'Cotización').length + nuevas.length;
     const contenido = { proximos: vistaProximos, calendario: vistaCalendario, cotizaciones: vistaCotizaciones, historial: vistaHistorial }[ui.tab](s, sim);
     el.innerHTML = `
       ${cabecera({ eyebrow: 'Agenda', titulo: 'Pedidos', acciones: `<button class="btn-icono" data-ics aria-label="Agregar entregas al Calendario del iPhone">${icon('campana')}</button>` })}
@@ -109,10 +114,13 @@ export default {
         { valor: 'historial', label: 'Historial' },
       ], ui.tab)}
       <div class="buscador mt">${icon('buscar', { size: 18 })}<input class="entrada" type="search" placeholder="Buscar cliente o producto" value="${esc(ui.busqueda)}" data-buscar></div>
+      ${nuevas.length && ui.tab !== 'cotizaciones' ? `<button class="aviso verde mt" style="width:100%;text-align:left" data-responder>${icon('regalo')}<div><b>${nuevas.length === 1 ? 'Una solicitud' : `${nuevas.length} solicitudes`} de tu página por responder</b>${esc(nuevas.slice(0, 3).map(x => x.nombre).join(', '))}</div>${icon('derecha', { size: 18 })}</button>` : ''}
       <div data-contenido>${contenido}</div>
-      <button class="fab" data-nuevo aria-label="Nuevo pedido">${icon('plus', { size: 28, trazo: 2.4 })}</button>`;
+      <button class="fab" ${nuevas.length && ui.tab === 'cotizaciones' ? 'hidden' : ''} data-nuevo aria-label="Nuevo pedido">${icon('plus', { size: 28, trazo: 2.4 })}</button>`;
 
     activarSegmentado(el, (_, v) => { ui.tab = v; history.replaceState(null, '', `#/pedidos/${v}`); this.render(el, []); });
+    el.querySelector('[data-responder]')?.addEventListener('click', () => ir('#/pedidos/cotizaciones'));
+    const sol = el.querySelector('[data-solicitudes]'); if (sol) activarSolicitudes(sol);
     const buscar = el.querySelector('[data-buscar]');
     buscar.addEventListener('input', () => {
       ui.busqueda = buscar.value;

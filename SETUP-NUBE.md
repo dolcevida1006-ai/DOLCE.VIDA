@@ -48,3 +48,15 @@ Tus clientes ven fotos y precios, arman su pedido y te llega a la app como solic
 (en Inicio aparece un aviso verde). Las reglas de `firestore.rules` ya permiten que
 cualquiera **vea** el catálogo y **envíe** una solicitud, pero solo tú puedes leerlas o borrarlas.
 Los precios siempre se toman de tus recetas, no de lo que mande el cliente.
+
+## 7. Página de clientes: avance y visitas
+La página de `menu/` usa dos apartados nuevos de la nube. Para activarlos hay que volver a publicar
+`firestore.rules` completo (paso 3 de "Crear la base de datos"):
+- **seguimiento**: en qué va cada solicitud. No lleva nombre, teléfono ni dirección, y solo la abre quien tiene su clave.
+- **visitas**: hasta qué paso llega cada visita. El visitante solo puede anotar la suya; leerlas, solo tú (Análisis → Página).
+
+Sin las reglas nuevas las solicitudes siguen llegando, pero el cliente no ve el avance y no se cuentan visitas.
+
+## 8. Abrir o cerrar la página al público
+En **Mi página** hay un interruptor. Cerrada, los clientes ven "Estamos haciendo ajustes" y solo entra quien abra
+el **Enlace de prueba**. Si ese enlace llega a quien no debía, "Cambiar enlace" deja sin efecto el anterior.

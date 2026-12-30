@@ -93,6 +93,12 @@ export function suscribir(col, cb, onError) {
   }, (err) => onError?.(new Error(traducirError(err))));
 }
 
+/** Solo lo reciente de una colección que crece (las visitas), sin bajarla toda */
+export function suscribirDesde(col, campo, desde, max, cb, onError) {
+  const q = fs.query(ref(col), fs.where(campo, '>=', desde), fs.orderBy(campo, 'desc'), fs.limit(max));
+  return fs.onSnapshot(q, (snap) => cb(snap.docs.map(d => d.data())), (err) => onError?.(err));
+}
+
 export function escribir(col, obj) {
   return fs.setDoc(fs.doc(ref(col), String(obj.id)), limpio(obj)).catch(e => { console.error(e); throw e; });
 }
@@ -110,12 +116,12 @@ export async function estaVacia(colecciones) {
 }
 
 /** Sube todo en lotes y borra en la nube lo que ya no existe localmente */
-export async function reemplazarTodo(data, colecciones) {
+export async function reemplazarTodo(data, colecciones, conservar = []) {
   const ops = [];
   for (const col of colecciones) {
     const existentes = await fs.getDocs(ref(col));
     const nuevos = new Set((data[col] || []).map(x => String(x.id)));
-    existentes.forEach(d => { if (!nuevos.has(d.id)) ops.push(b => b.delete(d.ref)); });
+    existentes.forEach(d => { if (!nuevos.has(d.id) && !conservar.includes(d.id)) ops.push(b => b.delete(d.ref)); });
     for (const obj of data[col] || []) ops.push(b => b.set(fs.doc(ref(col), String(obj.id)), limpio(obj)));
   }
   for (let i = 0; i < ops.length; i += 400) {

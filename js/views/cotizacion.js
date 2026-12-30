@@ -1,5 +1,6 @@
 // Cotizaciones: hoja de papelería con plantillas de temporada, PDF, imagen y WhatsApp.
 import { store } from '../core/store.js';
+import { enlacePagina, paginaPublicada } from '../core/conexion.js';
 import { dinero, esc, fechaLarga, fechaLocal, hora12, hoyISO, telefonoWhatsApp } from '../core/format.js';
 import { pagadoPedido, saldoPedido } from '../core/calc.js';
 import { icon } from '../ui/icons.js';
@@ -34,6 +35,7 @@ export function textoPedido(p, { tipo = 'cotizacion' } = {}) {
     `📅 Entrega: ${fechaLarga(p.fecha)}${p.hora ? `, ${hora12(p.hora)}` : ''}`,
     p.notas ? `📝 ${p.notas}` : '',
     pagado <= 0 && tipo === 'cotizacion' ? textoAnticipo(p.total) : '',
+    p.solicitudId && paginaPublicada() ? `\nAquí puedes ver cómo va: ${enlacePagina()}?c=${p.solicitudId}` : '',
     '', '¡Gracias por tu preferencia! ✨',
   ].filter(x => x !== '').join('\n').replace(/\n\n\n+/g, '\n\n');
 }
