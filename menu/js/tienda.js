@@ -137,8 +137,8 @@ export function crearVitrina(sec, x0, crear) {
   const vid = pieza(new THREE.PlaneGeometry(W, H), reflejo(), 0, cy, 1.45); vid.renderOrder = 4; g.add(vid);
   const items = [];
   sec.filas.forEach((fila, f) => fila.forEach((id, i) => {
-    const p = PRODUCTOS[id], x = fila.length === 1 ? 0 : (i ? 1.56 : -1.56), y = FY[f], ent = !!p.entero || p.modelo === 'brownies';
-    const m = crear(p.modelo, ent ? 'entero' : 'pieza', {}), s = (p.escala || 0.94) * (fila.length === 1 ? 1.1 : 1), base = grupo(m); m.rotation.y = -0.3; poner(base, x, y, 0.05, 0, s); g.add(base);
+    const p = PRODUCTOS[id], x = fila.length === 1 ? 0 : (i ? 1.56 : -1.56), y = FY[f], ent = !!p.entero || !!p.disenos || p.modelo === 'brownies';
+    const m = crear(p.modelo, ent ? 'entero' : 'pieza', {}), s = (p.escala || 0.94) * (fila.length === 1 ? 1.1 : p.disenos ? 0.68 : 1), base = grupo(m); m.rotation.y = -0.3; poner(base, x, y, 0.05, 0, s); g.add(base);
     // el nombre va grabado bajo la repisa, sin cartel que tape nada
     const tag = lienzo(640, 200, (c, w) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(25,8,6,.85)'; c.shadowBlur = 10; let px = 74; c.font = serif(px); while (c.measureText(p.nombre).width > w - 24) c.font = serif(--px); c.fillStyle = '#FFF6E8'; c.fillText(p.nombre, w / 2, 58); c.font = sans(52, 500); c.fillStyle = '#EBCB92'; c.fillText((p.varia ? 'desde ' : '') + dinero(p.desde), w / 2, 144); });
     const e = pieza(new THREE.PlaneGeometry(2.72, 0.85), new THREE.MeshBasicMaterial({ map: tag, transparent: true, toneMapped: false }), x, y - 0.56, 1.5); e.renderOrder = 6; g.add(e);

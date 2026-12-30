@@ -889,3 +889,11 @@ button.kpi:active { transform: scale(.96); }
 .pag-dato { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; text-align: left; font: inherit; color: var(--tinta); border-top: 1px solid var(--linea); } .pag-dato small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pag-dato i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; background: var(--rosa-suave); color: var(--rosa-fuerte); } .pag-dato i.ok { background: var(--verde); color: #fff; }
 .pag-rinde { padding: 12px 0 2px; } .pag-rinde + .pag-rinde { border-top: 1px solid var(--linea); } .pag-rinde b { display: block; margin-bottom: 8px; }
+/* Diseños de galleta */
+.dis-figura { display: block; width: 100%; aspect-ratio: 1; background-size: cover; }
+.dis-foto { display: grid; place-items: center; padding: 3px; }
+.pag-prod .dis-foto { flex: 0 0 56px; }
+.dis-lista { padding: 0; } .dis-molde { display: block; width: 78%; margin: 6% auto; }
+.dis-ver { width: 150px; margin: 0 auto 14px; filter: drop-shadow(0 6px 8px rgba(60, 30, 20, .28)); }
+.dis-encuadre { max-width: 340px; margin: 0 auto 14px; border-radius: 18px; overflow: hidden; } .dis-encuadre canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; }
+.pag-linea > .dis-foto { flex: 0 0 56px; }

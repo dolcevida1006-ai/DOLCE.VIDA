@@ -13,7 +13,7 @@ import { DOC_ACCESO, DOC_PAGINA, huella, huellaClave, leeNotas, limpia, versionP
 /** ¿Se le ofrece a los clientes? Es la misma respuesta para el PDF, la página y el catálogo */
 export const seVende = (r) => r.activa !== false && r.enCatalogo !== false;
 /** El mismo producto escrito de otra forma: "Cupcakes de chocolate" y "Cupcake de Chocolate" */
-const raiz = (t) => normalizarTexto(t).replace(/[^a-z0-9ñ]+/g, ' ').trim().replace(/^(pastel|pasteles|pan|panes) (?=.)/, '').split(' ').filter(x => !['de', 'del', 'la', 'el', 'las', 'los', 'con', 'y', 'al'].includes(x)).map(x => (x.length > 3 ? x.replace(/e?s?$/, '') : x)).join('');
+const raiz = (t) => normalizarTexto(t).replace(/navid\w*/g, 'navidad').replace(/\b(decorad|artesanal)\w*/g, ' ').replace(/[^a-z0-9ñ]+/g, ' ').trim().replace(/^(pastel|pasteles|pan|panes) (?=.)/, '').split(' ').filter(x => !['de', 'del', 'la', 'el', 'las', 'los', 'con', 'y', 'al'].includes(x)).map(x => (x.length > 3 ? x.replace(/e?s?$/, '') : x)).join('');
 
 // ---------------------------------------------------------------------
 // Página ↔ recetas
@@ -44,10 +44,16 @@ export const abrePagina = (abierta) => ponAcceso({ llave: store.ajustes.paginaAc
 /** Otra clave: los enlaces de prueba anteriores dejan de servir */
 export const cambiaClave = () => ponAcceso({ llave: claveNueva(), abierta: paginaAbierta() });
 export async function enlacePrueba() { if (!store.ajustes.paginaAcceso?.llave) await abrePagina(false); return `${enlacePagina()}#acceso=${store.ajustes.paginaAcceso.llave}`; }
+/** Las fotos de los diseños ya van en el borrador: lo publicado se recuerda sin repetirlas */
+export const sinFotos = (d) => ({ ...d, productos: d.productos.map(p => p.disenos ? { ...p, disenos: p.disenos.map(x => x.foto.startsWith('data:') ? { ...x, foto: '' } : x) } : p) });
+function conFotos(d) {
+  const b = limpia(store.ajustes.pagina).productos;
+  return { ...d, productos: (d.productos || []).map(p => p.disenos ? { ...p, disenos: p.disenos.map(x => x.foto ? x : { ...x, foto: b.find(y => y.id === p.id)?.disenos?.find(y => y.id === x.id)?.foto || '' }) } : p) };
+}
 /** Precios que está viendo el cliente (lo publicado), con las recetas ligadas en el borrador */
 export function preciosPublicados() {
   const b = ajustesPagina(), d = paginaPublicada()?.datos; if (!d) return b;
-  const a = limpia(d); a.productos.forEach(p => { const r = b.productos.find(x => x.id === p.id)?.receta; if (r) p.receta = r; }); return a;
+  const a = limpia(conFotos(d)); a.productos.forEach(p => { const r = b.productos.find(x => x.id === p.id)?.receta; if (r) p.receta = r; }); return a;
 }
 
 /** ¿Esta receta está en la página? */
@@ -107,8 +113,8 @@ async function publicaVisibles({ soloQuita = false } = {}) {
   for (const p of datos.productos || []) { const x = hoy.productos.find(y => y.id === p.id), v = x ? x.activo : false; if (p.activo !== v && !(soloQuita && v)) { p.activo = v; cambio = true; } }
   if (!cambio) return;
   if (!datos.productos.some(p => p.activo)) { avisa('Tu página necesita al menos un producto. Se quedó como estaba.', { tipo: 'error' }); return; }
-  const limpio = versionPublica(datos);
-  store.setAjustes({ paginaPublicada: { huella: huella(limpio), fecha: Date.now(), datos: limpio } });
+  const limpio = versionPublica(conFotos(datos));
+  store.setAjustes({ paginaPublicada: { huella: huella(limpio), fecha: Date.now(), datos: sinFotos(limpio) } });
   await nube.escribir('catalogo', { id: DOC_PAGINA, datos: JSON.stringify(limpio), actualizado: Date.now() });
 }
 async function catalogoSencillo(ids) {
@@ -157,7 +163,7 @@ export function paraCliente(p) {
   return {
     folio: e.folio, estado: p.estado, fecha: p.fecha, hora: e.horario || p.hora || '', total: Number(p.total) || 0, pagado: pagadoPedido(p),
     anticipo: p.estado === 'Cotización' && pct > 0 ? Math.min(p.total, Math.ceil(p.total * pct / 100 / 10) * 10) : 0,
-    items: (p.items || []).map(it => ({ nombre: it.nombre, presentacion: String(it.presentacion || '').slice(0, 160), cantidad: it.cantidad, precio: Number(it.precio) || 0 })),
+    items: (p.items || []).map(it => ({ nombre: it.nombre, presentacion: String(it.presentacion || '').slice(0, 300), cantidad: it.cantidad, precio: Number(it.precio) || 0 })),
   };
 }
 const mandado = new Map(), dePedido = new Map();

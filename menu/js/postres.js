@@ -192,14 +192,15 @@ function brownie(semilla = 1, w = 1.15, h = 0.52) {
 }
 const torreBrownies = () => { const a = brownie(1), b = brownie(2), c = brownie(3), d = brownie(4); a.position.set(-0.62, 0, 0.1); a.rotation.y = 0.15; b.position.set(0.62, 0, 0); b.rotation.y = -0.2; c.position.set(0, 0.55, 0); c.rotation.y = 0.5; d.position.set(0.02, 1.1, 0.02); d.rotation.y = 0.12; const g = grupo(a, b, c, d); g.scale.setScalar(0.9); return grupo(g); };
 // ---------- 9 y 10. Cupcakes ----------
+const rodajaPlatano = (R) => grupo(pieza(cil(R, R, 0.075, 28), M.mate('#EBCB74', { roughness: 0.6 })), pieza(cil(R * 0.9, R * 0.9, 0.085, 28), M.crema('#FBEBB8')), alrededor(6, (a) => pieza(bola(0.018, 8, 6), M.mate('#7A5230'), Math.sin(a) * R * 0.3, 0.042, Math.cos(a) * R * 0.3, 0, a, 0, [0.7, 0.4, 1.6])));
 function cupcake(tipo = 'velvet') {
-  const v = tipo === 'velvet', papel = v ? '#F6D9DF' : '#5B2E1F', H = 0.72, n = 34;
+  const v = tipo === 'velvet', ba = tipo === 'platano', papel = v ? '#F6D9DF' : ba ? '#EAD7AE' : '#5B2E1F', H = 0.72, n = 34;
   const capacillo = superficie(n * 4, 6, (u, k) => { const t = u * TAU, r = lerp(0.46, 0.68, k) + Math.cos(t * n) * 0.02 * (0.5 + k * 0.7); return [Math.cos(t) * r, k * H, Math.sin(t) * r]; }, true);
-  const betun = M.crema(v ? C.queso : '#6F3B28');
-  const g = grupo(pieza(capacillo, M.mate(papel, { side: THREE.DoubleSide, roughness: 0.65 })), pieza(cil(0.45, 0.45, 0.02, 30), M.mate(papel), 0, 0.012, 0), pieza(organico(torno([[0.62, H - 0.1], [0.7, H + 0.02], [0.68, H + 0.11], [0.5, H + 0.2], [0.001, H + 0.24]], 40), 0.02, 6), M.miga(v ? '#A8202F' : '#3E1E12', 2)), pieza(duya(0.66, 1.0, { vueltas: 3.1, picos: 8 }), betun, 0, H + 0.1, 0));
+  const betun = M.crema(v ? C.queso : ba ? '#FFF1CC' : '#6F3B28');
+  const g = grupo(pieza(capacillo, M.mate(papel, { side: THREE.DoubleSide, roughness: 0.65 })), pieza(cil(0.45, 0.45, 0.02, 30), M.mate(papel), 0, 0.012, 0), pieza(organico(torno([[0.62, H - 0.1], [0.7, H + 0.02], [0.68, H + 0.11], [0.5, H + 0.2], [0.001, H + 0.24]], 40), 0.02, 6), M.miga(v ? '#A8202F' : ba ? '#C98E49' : '#3E1E12', 2)), pieza(duya(0.66, 1.0, { vueltas: 3.1, picos: 8 }), betun, 0, H + 0.1, 0));
   const r = azar(v ? 3 : 9);
-  for (let i = 0; i < 70; i++) { const k = Math.pow(r(), 0.8) * 0.75, a = r() * TAU, rr = 0.64 * Math.pow(1 - k, 0.8) * 1.08, y = H + 0.12 + k; g.add(v ? pieza(new THREE.IcosahedronGeometry(0.013 + r() * 0.024, 0), M.miga(C.rojoClaro, 2), Math.cos(a) * rr, y, Math.sin(a) * rr, r() * 3, r() * 3) : pieza(cajaR(0.09, 0.012, 0.022, 0.004, 1), M.brillo('#2B120B', 0.2), Math.cos(a) * rr, y, Math.sin(a) * rr, r() * 0.8, r() * 6, r() * 0.8)); }
-  if (v) g.add(poner3(corazon(0.1, '#8E1F30'), 0, H + 1.08, 0)); else g.add(poner3(placa(), 0.05, H + 0.98, 0, 0.1, 0.35, -0.25));
+  for (let i = 0; i < 70; i++) { const k = Math.pow(r(), 0.8) * 0.75, a = r() * TAU, rr = 0.64 * Math.pow(1 - k, 0.8) * 1.08, y = H + 0.12 + k; g.add(v ? pieza(new THREE.IcosahedronGeometry(0.013 + r() * 0.024, 0), M.miga(C.rojoClaro, 2), Math.cos(a) * rr, y, Math.sin(a) * rr, r() * 3, r() * 3) : ba ? pieza(new THREE.IcosahedronGeometry(0.012 + r() * 0.03, 0), M.miga('#A9642F', 1), Math.cos(a) * rr, y, Math.sin(a) * rr, r() * 3, r() * 3) : pieza(cajaR(0.09, 0.012, 0.022, 0.004, 1), M.brillo('#2B120B', 0.2), Math.cos(a) * rr, y, Math.sin(a) * rr, r() * 0.8, r() * 6, r() * 0.8)); }
+  if (v) g.add(poner3(corazon(0.1, '#8E1F30'), 0, H + 1.08, 0)); else if (ba) [[-0.13, 0.98, 0.04, 0.35], [0.12, 1.0, 0.08, -0.4]].forEach(([x, y, z, rz]) => g.add(poner3(rodajaPlatano(0.21), x, H + y, z, 1.25, 0, rz))); else g.add(poner3(placa(), 0.05, H + 0.98, 0, 0.1, 0.35, -0.25));
   return g;
 }
 export function corazon(R = 0.2, c = '#D95880', h = 0.05) { const s = new THREE.Shape(); s.moveTo(0, -R); s.bezierCurveTo(-R * 1.5, -R * 0.05, -R * 0.95, R * 1.05, 0, R * 0.42); s.bezierCurveTo(R * 0.95, R * 1.05, R * 1.5, -R * 0.05, 0, -R); return grupo(pieza(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3, curveSegments: 14 }), M.brillo(c, 0.18), 0, 0, -h / 2)); }
@@ -249,10 +250,12 @@ function polvorones() {
 const FABRICA = {
   'pastel-red-velvet': { entero: pastelVelvet, altura: 1.4 }, 'pastel-limon': { entero: pastelLimon, pieza: rebLimon, altura: 1.4 }, 'pastel-plancha': { entero: plancha, pieza: pzPlancha, altura: 1 },
   cheesecake: { entero: cheesecake, pieza: rebCheese, altura: 1.1 }, carlota: { entero: carlota, pieza: rebCarlota, altura: 1.2 }, 'choco-flan': { entero: chocoflan, pieza: rebFlan, altura: 1 },
-  'pay-oreo': { pieza: payOreo }, brownies: { entero: torreBrownies, pieza: () => brownie(2) }, 'cupcake-red-velvet': { pieza: () => cupcake('velvet') }, 'cupcake-chocolate': { pieza: () => cupcake('choco') },
+  'pay-oreo': { pieza: payOreo }, brownies: { entero: torreBrownies, pieza: () => brownie(2) }, 'cupcake-red-velvet': { pieza: () => cupcake('velvet') }, 'cupcake-chocolate': { pieza: () => cupcake('choco') }, 'cupcake-platano': { pieza: () => cupcake('platano') },
   'panque-platano': { entero: () => panque('platano') }, 'panque-zanahoria': { entero: () => panque('zanahoria') }, hojaldras: { pieza: hojaldra }, polvoron: { entero: polvorones },
 };
 const hechos = new Map();
+/** Los modelos que dependen de los ajustes (las galletas con foto) se anotan al abrir */
+export const registra = (id, f) => { FABRICA[id] = f; };
 /** Devuelve una copia ligera del modelo. forma: 'entero' | 'pieza' */
 export function crearPostre(id, forma = 'entero', op = {}) {
   const f = FABRICA[id], cual = f[forma] ? forma : (f.entero ? 'entero' : 'pieza'), k = id + cual + JSON.stringify(op);

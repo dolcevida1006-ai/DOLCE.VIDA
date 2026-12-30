@@ -4,10 +4,11 @@ import { Escena, suave } from './escena.js';
 import { crearPostre } from './postres.js';
 import * as T from './tienda.js';
 import * as A from './adornos.js';
-import { PRODUCTOS, SECCIONES, DECORACIONES, LISTONES, dinero } from './productos.js';
-import { presDe, totalDe, nombreDe, detalles, cuenta, costoEnvio, kmDesde, solicitud, folio, imagenCotizacion } from './cotiza.js';
+import { prepara } from './galletas.js';
+import { PRODUCTOS, SECCIONES, DECORACIONES, LISTONES, dinero, opciones } from './productos.js';
+import { conMezcla, reparte, presDe, totalDe, nombreDe, detalles, cuenta, costoEnvio, kmDesde, solicitud, folio, imagenCotizacion } from './cotiza.js';
 import { NEGOCIO, ENVIO, FECHAS, HORARIOS, OCASIONES, ENVIAR, iso, dia, disponible, proximos } from './config.js';
-import { LLAVE } from './datos.js';
+import { LLAVE, recorteCss } from './datos.js';
 import { manda, falla, vista, deprueba, hayNuevo } from './nube.js';
 import { mio, clave as claveSecreta, recuerda, olvida } from './mio.js';
 import { marca, ponMedir, PASO } from './visitas.js';
@@ -61,8 +62,9 @@ const VISTA = {
   vitrina: (i) => ({ x: X.vitrina(i), y: 6.15, z: 0, ancho: 7.5, alto: 10.4, elev: 0.085, giro: 0 }),
   foco: (x, t) => ({ x, y: BY + Math.max(0.55, t.y * 0.48), z: BZ, ancho: Math.max(3.1, t.x * 1.32), alto: Math.max(2.7, t.y * 1.75), elev: 0.25, giro: 0 }),
   tamano: (t) => ({ x: X.tamano, y: 2.85, z: 2.2, ancho: 4.7, alto: 4.6, elev: 0.16, giro: 0 }),
+  surtido: (t) => ({ x: X.tamano, y: BY + Math.max(0.6, t.y * 0.5), z: BZ, ancho: 3.9, alto: Math.max(2.5, t.y * 1.32), elev: 0.2, giro: 0 }),
   decora: () => ({ x: X.decora, y: 2.8, z: 2, ancho: 5, alto: 5.2, elev: 0.17, giro: 0 }),
-  empaca: (h = 4, w = 3.4) => ({ x: X.empaca, y: BY + (h + 0.9) / 2 - 0.1, z: BZ + 0.9, ancho: Math.max(3.2, w * 1.22), alto: Math.max(3.1, h + 1.6), elev: 0.18, giro: -0.12 }),
+  empaca: (h = 4, w = 3.4) => ({ x: X.empaca, y: BY + (h + 0.9) / 2 - 0.1, z: BZ + 0.9, ancho: Math.max(3.2, w * (w > 2.8 ? 1.36 : 1.22)), alto: Math.max(3.1, h + 1.6), elev: 0.18, giro: -0.12 }),
   entrega: () => ({ x: X.entrega + 0.5, y: 2.9, z: BZ, ancho: 8.6, alto: 6, elev: 0.13, giro: -0.32 }),
 };
 const medida = (o) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
@@ -72,7 +74,7 @@ const medida = (o) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector
 const respira = () => new Promise(r => setTimeout(r, 0));
 const calmado = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 110 }) : setTimeout(r, 40)));
 const compila = async (g) => { try { await E.r.compileAsync(g, E.cam, E.e); } catch { /* se compila al dibujar */ } };
-const sube = async (g) => { const t = new Set(); g.traverse(o => [].concat(o.material || []).forEach(m => { for (const k of ['map', 'bumpMap', 'emissiveMap']) if (m[k]) t.add(m[k]); })); for (const x of t) { await calmado(); E.r.initTexture(x); } };
+const sube = async (g) => { const t = new Set(); g.traverse(o => [].concat(o.material || []).forEach(m => { for (const k of ['map', 'bumpMap', 'normalMap', 'emissiveMap']) if (m[k]) t.add(m[k]); })); for (const x of t) { await calmado(); E.r.initTexture(x); } };
 const seccionDe = (id) => SECCIONES.findIndex(s => s.filas.flat().includes(id));
 function hazFachada() { if (fachada) return; fachada = T.crearFachada(crearPostre); fachada.grupo.visible = fachada.brillo.visible = false; E.e.add(fachada.grupo, fachada.zona); }
 function hazVitrina(i) {
@@ -87,10 +89,11 @@ function hazEstaciones(cuantas = 9) { while (cuantas-- > 0 && ESTACIONES.length)
 async function construye(directo, primera) {
   const barra = (k, t) => { $('.avance i').style.transform = `scaleX(${k})`; if (t) $('[data-carga]').textContent = t; };
   const letras = Promise.race([Promise.all(['700 40px "Cormorant Garamond"', '600 40px Figtree', '500 40px Figtree', '600 40px "Cormorant Garamond"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]);
+  const galletas = Promise.all(Object.values(PRODUCTOS).filter(P => P.activo && P.disenos).map(prepara));
   barra(0.1, 'Abriendo la pastelería'); await respira();
   E = new Escena($('#escena'), { calma }); window.__dv = { E, st };
   if (calma) E.par.estalla = E.par.anillo = () => {};
-  barra(0.25, 'Encendiendo el horno'); await letras; await respira();
+  barra(0.25, 'Encendiendo el horno'); await letras; await galletas; await respira();
   dentro = new THREE.Group(); E.e.add(dentro); banda = T.crearBanda();
   if (directo) {
     dentro.add(T.crearLocal(), banda.grupo); barra(0.45, 'Horneando'); await respira();
@@ -119,6 +122,7 @@ async function completa(directo, primera) {
 
 // ---------- Vida propia: partículas de ambiente y detalles que se mueven ----------
 let prox = 0, chispaT = 0;
+const deFrente = () => st.actual && ['elige', 'tamano'].includes(st.paso) && !!PRODUCTOS[st.actual.id].disenos; // las galletas se mecen, sin dar la espalda
 function vida(dt, t) {
   const P = E.par, a = E.act, r = Math.random;
   if (calma) { giro.rotation.y += st.giroV * dt; st.giroV *= Math.exp(-dt * 3); return; }
@@ -135,7 +139,7 @@ function vida(dt, t) {
   // letrero de abierto, llamas, giro
   if (fachada) fachada.puertas[0].children.at(-1).rotation.z = Math.sin(t * 1.3) * 0.02;
   giro.traverse(o => o.userData.llamas?.forEach(f => { f.scale.set(1 + Math.sin(t * 13 + f.userData.f) * 0.08, 1 + Math.sin(t * 17 + f.userData.f) * 0.16, 1); f.rotation.z = Math.sin(t * 7 + f.userData.f) * 0.09; }));
-  if (!arrastre?.gira) { giro.rotation.y += st.giroV * dt + (['elige', 'tamano'].includes(st.paso) && !st.actual?.caja ? 0.22 * dt : 0); st.giroV *= Math.exp(-dt * 2.6); }
+  if (!arrastre?.gira) { giro.rotation.y += st.giroV * dt + (['elige', 'tamano'].includes(st.paso) && !st.actual?.caja && !deFrente() ? 0.22 * dt : 0); if (deFrente() && Math.abs(st.giroV) < 0.05 && !st.ocupado) { const r = Math.atan2(Math.sin(giro.rotation.y), Math.cos(giro.rotation.y)); giro.rotation.y = lerp(r, Math.sin(t * 0.7) * 0.3, 1 - Math.exp(-dt * 1.6)); } st.giroV *= Math.exp(-dt * 2.6); }
   for (const id in items) { const it = items[id]; it.alza = lerp(it.alza, it.meta, 1 - Math.exp(-dt * 9)); it.base.position.y = it.y + it.alza * 0.12; it.base.scale.setScalar(it.s * (1 + it.alza * 0.06)); it.modelo.rotation.y = it.meta ? it.modelo.rotation.y + dt * 1.1 : lerp(it.modelo.rotation.y, -0.3, 1 - Math.exp(-dt * 4)); }
   const ve = 1 - Math.min(1, E.oscuro * 1.4); vitrinas[st.sec]?.items.forEach(i => { i.etiqueta.material.opacity = ve; });
   if (camion?.anda) { const v = camion.v; camion.ruedas.forEach(w => { w.rotation.z -= v * dt / 0.7; }); }
@@ -164,11 +168,11 @@ async function entrar() {
 }
 function aVitrina(i, vel = 3.4) {
   st.sec = clamp(i, 0, SECCIONES.length - 1); hazVitrina(st.sec); paso('vitrina'); if (fachada) fachada.grupo.visible = false; dentro.visible = true; panel(''); E.oscuroMeta = 0; E.sombra = 9; E.camara(VISTA.vitrina(st.sec), vel); try { sessionStorage.dv_sec = st.sec; } catch { /* sin memoria */ }
-  const S = SECCIONES[st.sec]; $('#secciones').innerHTML = SECCIONES.map((s, k) => s.i ? '' : `<button data-a="sec" data-i="${k}" class="${s.id === S.id ? 'va' : ''}" aria-pressed="${s.id === S.id}">${s.nombre}${s.id === S.id && S.de > 1 ? `<small aria-label="vitrina ${S.i + 1} de ${S.de}">${Array.from({ length: S.de }, (_, q) => `<i class="${q === S.i ? 'va' : ''}"></i>`).join('')}</small>` : ''}</button>`).join('') + '<button class="para-evento" data-a="eventos">Eventos</button>'; if (pendiente) location.reload(); acomoda(); pista(aVitrina.visto ? '' : 'Toca un postre para verlo de cerca'); aVitrina.visto = true; clearTimeout(aVitrina.t); aVitrina.t = setTimeout(() => st.paso === 'vitrina' && pista(''), 4200);
+  const S = SECCIONES[st.sec]; $('#secciones').innerHTML = SECCIONES.map((s, k) => s.i ? '' : `<button data-a="sec" data-i="${k}" class="${s.id === S.id ? 'va' : ''}" aria-pressed="${s.id === S.id}">${s.nombre}${s.id === S.id && S.de > 1 ? `<small aria-label="vitrina ${S.i + 1} de ${S.de}">${Array.from({ length: S.de }, (_, q) => `<i class="${q === S.i ? 'va' : ''}"></i>`).join('')}</small>` : ''}</button>`).join('') + '<button class="para-evento" data-a="eventos">Eventos</button>'; { const z = $('#secciones'), v = $('.va', z); if (v) z.scrollLeft = v.offsetLeft - (z.clientWidth - v.offsetWidth) / 2; } if (pendiente) location.reload(); acomoda(); pista(aVitrina.visto ? '' : 'Toca un postre para verlo de cerca'); aVitrina.visto = true; clearTimeout(aVitrina.t); aVitrina.t = setTimeout(() => st.paso === 'vitrina' && pista(''), 4200);
 }
 
 // ---------- 1. Elegir ----------
-const nuevo = (id) => { const P = PRODUCTOS[id], e = P.entero; return { id, modo: e ? 'entero' : 'pieza', n: e ? e.base || 1 : 6, pisos: 1, cant: 1, decos: new Set(), texto: 'Felicidades', liston: LISTONES.find(l => l.activo).id, nombre: '', tarjeta: '' }; };
+const nuevo = (id) => { const P = PRODUCTOS[id], e = P.entero; return conMezcla({ id, modo: e ? 'entero' : 'pieza', n: e ? e.base || 1 : Math.max(6, P.pza.min || 1), pisos: 1, cant: 1, decos: new Set(), texto: 'Felicidades', liston: LISTONES.find(l => l.activo).id, nombre: '', tarjeta: '' }); };
 function limpia() { giro.clear(); giro.rotation.y = 0; carro.visible = false; st.actual = null; for (const id in items) items[id].base.visible = true; }
 async function elegir(id) {
   if (st.ocupado) return; st.ocupado = true; pista(''); hazVitrina(seccionDe(id)); hazEstaciones(); const it = items[id], P = PRODUCTOS[id]; it.meta = 0;
@@ -202,14 +206,14 @@ async function viaja(x, vista, seg) {
 
 // ---------- 2. Tamaño ----------
 function monta(a) { // pone en la banda exactamente lo que se eligió, con sus adornos
-  const p = presDe(a), g = new THREE.Group(), m = A.arreglo(PRODUCTOS[a.id].modelo, p.forma, p.n, p.op || {}); g.add(m); a.g = g; a.montado = true; a.puestos = {}; const t = topeDe(a); if (t) for (const id of a.decos) { const d = creaAdorno(id, a); g.add(d); a.puestos[id] = d; }
+  giro.traverse(o => o.userData.suelta?.()); const p = presDe(a), g = new THREE.Group(), m = p.modelos ? A.surtido(A.muestra(p.modelos).flatMap(([id, n]) => Array(n).fill(id)), !!PRODUCTOS[a.id].disenos) : A.arreglo(PRODUCTOS[a.id].modelo, p.forma, p.n, p.op || {}); g.add(m); a.charola = m.userData; a.g = g; a.montado = true; a.puestos = {}; const t = topeDe(a); if (t) for (const id of a.decos) { const d = creaAdorno(id, a); g.add(d); a.puestos[id] = d; }
   g.scale.setScalar(p.tam || 1); giro.clear(); giro.add(g); return g;
 }
 const topeDe = (a) => !a.medida && DECORACIONES.some(d => d.activo) && a.modo === 'entero' && PRODUCTOS[a.id].decora ? presDe(a).tope : null;
 const conDecora = (a) => !!topeDe(a);
-const limites = (a) => { const e = PRODUCTOS[a.id].entero; return a.modo === 'pieza' ? [1, 200, 1] : e.fijo ? [1, 1, 1] : [e.min, e.max, 1]; };
+const limites = (a) => { const e = PRODUCTOS[a.id].entero; return a.modo === 'pieza' ? [PRODUCTOS[a.id].pza.min || 1, 200, 1] : e.fijo ? [1, 1, 1] : [e.min, e.max, 1]; };
 function panelTamano() {
-  const a = st.actual, P = PRODUCTOS[a.id], e = P.entero, p = presDe(a), pza = a.modo === 'pieza', [mi, ma] = limites(a);
+  if (st.actual.mezcla) return panelSurtido(); const a = st.actual, P = PRODUCTOS[a.id], e = P.entero, p = presDe(a), pza = a.modo === 'pieza', [mi, ma] = limites(a);
   const rap = (pza ? [6, 12, 18, 24, 50, 100] : [10, 15, 20, 30, 50, 80, 100, 150]).filter(n => n >= mi && n <= ma).slice(0, 6);
   panel(`${cab(e?.fijo ? esc(P.nombre) : pza ? '¿Cuántas piezas?' : '¿Para cuántas personas?', totalDe(a))}
     ${e && P.pza ? `<div class="fila seg"><button class="op" data-a="modoP" data-id="entero" aria-pressed="${!pza}">Pastel completo</button><button class="op" data-a="modoP" data-id="pieza" aria-pressed="${pza}">Por ${P.pza.nombre}</button></div>` : ''}
@@ -220,9 +224,39 @@ function panelTamano() {
     ${pza ? '' : `<div class="fila"><b>¿Cuántos iguales?</b><div class="cuenta"><button data-a="menos" aria-label="Quitar uno">−</button><output>${a.cant}</output><button data-a="mas" aria-label="Agregar uno">+</button></div></div>`}
     <div class="fila"><button class="btn atras dos" data-a="atras" aria-label="Regresar">←</button><button class="btn" data-a="sigue">${conDecora(a) ? 'Elegir detalles' : 'Elegir empaque'}</button></div>`);
 }
+// Surtidos: cuántas de cada diseño o de cada sabor
+const faltan = (a) => Math.max(0, (PRODUCTOS[a.id].pza.min || 1) - a.n);
+function textoSurtido(a) {
+  const P = PRODUCTOS[a.id], z = P.pza, f = faltan(a), piezas = (n) => presDe({ ...a, n, mezcla: {} }).nombre.replace(/ \(.*/, ''); if (f) return z.min > 1 ? `El pedido mínimo es de ${piezas(z.min)}.` : 'Elige al menos una pieza.';
+  return `${piezas(a.n)}.${a.n > 18 ? ' Te mostramos 18.' : P.disenos && z.lote && a.n < z.lote ? ` El paquete de ${z.lote} sale en ${dinero(z.precioLote)}.` : ''}`;
+}
+function panelSurtido() {
+  const a = st.actual, P = PRODUCTOS[a.id], o = opciones(a.id), varios = new Set(o.map(x => x.precio)).size > 1;
+  panel(`${cab(P.disenos ? '¿Cuántas de cada una?' : '¿Cuántos de cada sabor?', totalDe(a))}
+    <div class="surtido">${o.map(x => `<div class="pz" data-pz="${x.id}"><button class="pz-foto" data-a="mz" data-id="${x.id}" data-i="1" aria-label="Agregar ${esc(x.nombre)}">${x.diseno ? `<i style="${recorteCss(x.diseno)}"></i>` : foto(x.id)}</button><b>${esc(x.nombre)}</b>${varios ? `<small>${dinero(x.precio)}</small>` : ''}
+      <div class="cuenta"><button data-a="mz" data-id="${x.id}" data-i="-1" aria-label="Quitar ${esc(x.nombre)}">−</button><input type="number" inputmode="numeric" min="0" max="200" data-mz="${x.id}" aria-label="Cuántas de ${esc(x.nombre)}"><button data-a="mz" data-id="${x.id}" data-i="1" aria-label="Agregar ${esc(x.nombre)}">+</button></div></div>`).join('')}</div>
+    <div class="fila rapidas parejo"><span>Surtido de</span>${[6, 12, 18, 24, 50].filter(n => n >= (P.pza.min || 1)).slice(0, 4).map(n => `<button class="op" data-a="parejo" data-i="${n}">${n}</button>`).join('')}</div>
+    <p class="nota" data-mide role="status"></p>
+    <div class="fila"><button class="btn atras dos" data-a="atras" aria-label="Regresar">←</button><button class="btn" data-a="sigue" data-va></button></div>`); pintaSurtido();
+}
+function pintaSurtido() {
+  const a = st.actual, f = faltan(a), va = $('[data-va]'); if (!va) return;
+  $$('[data-pz]').forEach(c => { const n = a.mezcla[c.dataset.pz] || 0, i = $('input', c); c.classList.toggle('con', n > 0); if (document.activeElement !== i || +i.value !== n && i.value !== '') i.value = n; $('[data-i="-1"]', c).disabled = !n; });
+  $$('[data-a=parejo]').forEach(b => b.setAttribute('aria-pressed', JSON.stringify(reparte(opciones(a.id).map(x => x.id), +b.dataset.i)) === JSON.stringify(a.mezcla)));
+  $('#panel [data-mide]').textContent = textoSurtido(a); va.textContent = f ? `Agrega ${f} más` : 'Elegir empaque'; va.setAttribute('aria-disabled', !!f);
+}
+/** Cambia el surtido y lo acomoda en la charola; lo que se agrega cae en su lugar */
+function ponMezcla(m, nueva) {
+  const a = st.actual; if (!a?.mezcla || st.paso !== 'tamano') return; const antes = a.mezcla; a.mezcla = m; conMezcla(a);
+  if (a.n > 200) { a.mezcla = antes; conMezcla(a); pintaSurtido(); return aviso('Para más de 200 piezas, cotízalo como evento'); }
+  suena(nueva ? 'pop' : 'toque'); pintaSurtido(); pintaPrecio(totalDe(a)); if (st.ocupado || !a.montado) return;
+  monta(a); a.dibujo = clave(a); E.camara(VISTA.surtido(medida(giro)), 3); if (calma) return; const id = nueva && (PRODUCTOS[a.id].disenos ? `${PRODUCTOS[a.id].modelo}:${nueva}` : PRODUCTOS[nueva].modelo), c = a.charola;
+  if (!id) return void E.anim(0.35, k => giro.scale.setScalar(lerp(0.94, 1, k)), suave.sale);
+  E.anim(0.5, k => c.mueve(id, (1 - k) * 1.5, (1 - k) * 2.4), suave.bota).then(() => { c.mueve(id, 0, 0); }); const t = medida(giro); E.par.estalla([carro.position.x, BY + t.y * 0.7, BZ + t.z * 0.4], 10, { tipo: ['brillo', 'migaja'], colores: PRODUCTOS[a.id].polvo, vel: 2.4, dur: 0.9, tam: 0.16, radio: 0.8, g: 1.5 });
+}
 function textoMide(a) { const p = presDe(a); return a.modo === 'pieza' ? (a.n > 18 ? `Te mostramos 18 de ${a.n}.` : 'Para una mesa de postres calcula 2 piezas por persona.') : `Mide aproximadamente ${p.mide}.`; }
 async function aTamano() {
-  if (st.ocupado) return; st.ocupado = true; const a = st.actual; guardaCaja(); paso('tamano'); panelTamano(); await viaja(X.tamano, VISTA.tamano()); st.ocupado = false; if (!a.montado) await transforma();
+  if (st.ocupado) return; st.ocupado = true; const a = st.actual; guardaCaja(); paso('tamano'); panelTamano(); await viaja(X.tamano, a.mezcla && a.montado ? VISTA.surtido(medida(giro)) : VISTA.tamano()); st.ocupado = false; if (!a.montado) await transforma();
 }
 /** Mientras se desliza sólo crece o encoge; al soltar se arma de nuevo */
 function ponN(v, final) {
@@ -230,11 +264,11 @@ function ponN(v, final) {
   const antes = presDe(a), pisosAntes = a.n >= 25; a.n = n; $$('[data-n]', $('#panel')).forEach(i => { if (+i.value !== n && (final || i.type === 'range' || document.activeElement !== i)) i.value = n; }); const m = $('[data-mide]'); if (m) m.textContent = textoMide(a); $('[data-precio]').textContent = dinero(totalDe(a));
   const p = presDe(a); if (a.g && p.tam) a.g.scale.setScalar(p.tam); if (final && !st.ocupado) { const foco = document.activeElement?.type; if (pisosAntes !== (n >= 25) || true) panelTamano(); $(`#panel [data-n][type=${foco}]`)?.focus({ preventScroll: true }); const q = a.dibujo; if (q !== clave(a)) transforma(); }
 }
-const clave = (a) => { const p = presDe(a); return `${a.modo}${p.n}${p.op?.pisos || 1}`; };
+const clave = (a) => { const p = presDe(a); return a.mezcla ? JSON.stringify(a.mezcla) : `${a.modo}${p.n}${p.op?.pisos || 1}`; };
 async function transforma() {
   const a = st.actual; if (st.ocupado) return; st.ocupado = true; if (!conDecora(a)) a.decos.clear();
   panelTamano(); pintaPrecio(totalDe(a)); const b = medidor.barra; b.visible = true; suena('mide'); const x = carro.position.x;
-  await E.anim(0.42, k => { b.position.y = lerp(4.7, BY + 0.1, k); }, suave.io); monta(a); a.dibujo = clave(a); suena('crece'); const t = medida(giro);
+  await E.anim(0.42, k => { b.position.y = lerp(4.7, BY + 0.1, k); }, suave.io); monta(a); a.dibujo = clave(a); suena('crece'); const t = medida(giro); if (a.mezcla) E.camara(VISTA.surtido(t), 2.6);
   E.par.estalla([x, BY + t.y * 0.6, BZ], 36, { tipo: ['brillo', 'polvo'], colores: PRODUCTOS[a.id].polvo, vel: 3, dur: 1.5, tam: 0.2, radio: 1.4, g: 0.8 });
   E.anim(0.7, k => giro.scale.set(lerp(0.8, 1, k), lerp(0.65, 1, k), lerp(0.8, 1, k)), suave.sale); await E.anim(0.45, k => { b.position.y = lerp(BY + 0.1, 4.7, k); }, suave.io); b.visible = false; st.ocupado = false; if (a.dibujo !== clave(a)) transforma();
 }
@@ -290,10 +324,10 @@ async function agregarOtro() {
 }
 function guardaPedido(a) { st.pedidos.push(a); pintaBarra(); guardaBorrador(); }
 // La cotización a medias se queda en este teléfono hasta que se manda
-const enTexto = () => st.pedidos.map(({ id, modo, n, pisos, cant, decos, texto, liston, nombre, tarjeta, medida }) => ({ id, modo, n, pisos, cant, decos: [...decos], texto, liston, nombre, tarjeta, medida }));
+const enTexto = () => st.pedidos.map(({ id, modo, n, pisos, cant, decos, texto, liston, nombre, tarjeta, medida, mezcla }) => ({ id, modo, n, pisos, cant, decos: [...decos], texto, liston, nombre, tarjeta, medida, mezcla }));
 function guardaBorrador() { guardado('dv_menu_borrador', JSON.stringify({ p: enTexto(), modo: st.modo, fecha: st.fecha, hora: st.hora, lugar: st.lugar, datos: st.datos })); }
 // lo que ya no se vende sale, y lo demás toma los precios de hoy
-const rehace = (l) => l.filter(a => { const P = PRODUCTOS[a.id]; return P && (a.medida || (P.activo && (a.modo === 'pieza' ? P.pza : P.entero))); }).map(a => { const e = PRODUCTOS[a.id].entero; return { ...a, n: a.modo === 'entero' && !a.medida && !e.fijo ? clamp(a.n, e.min, e.max) : a.n, decos: new Set(a.decos.filter(i => DECORACIONES.find(d => d.id === i)?.activo)), liston: LISTONES.find(l => l.id === a.liston && l.activo)?.id || LISTONES.find(l => l.activo).id }; });
+const rehace = (l) => l.map(a => a.mezcla && !PRODUCTOS[a.id]?.activo ? { ...a, id: Object.keys(a.mezcla).find(k => PRODUCTOS[k]?.activo) || a.id } : a).filter(a => { const P = PRODUCTOS[a.id]; return P && (a.medida || (P.activo && (a.modo === 'pieza' ? P.pza : P.entero))); }).map(a => { const e = PRODUCTOS[a.id].entero; return conMezcla({ ...a, n: a.modo === 'entero' && !a.medida && !e.fijo ? clamp(a.n, e.min, e.max) : a.n, decos: new Set(a.decos.filter(i => DECORACIONES.find(d => d.id === i)?.activo)), liston: LISTONES.find(l => l.id === a.liston && l.activo)?.id || LISTONES.find(l => l.activo).id }); }).filter(a => a.n > 0);
 function repite(i) {
   if (st.ocupado) return; const s = mio.sol[i], l = rehace(s.p); if (!l.length) return aviso('Eso ya no lo tenemos. Mira lo nuevo en la vitrina.');
   if (st.paso === 'entrega' && !enviado()) return aviso('Termina esta cotización o regresa a la vitrina');
@@ -397,7 +431,7 @@ const enviado = () => st.paso === 'entrega' && st.sub === 'fin';
 // ---------- Avanzar y regresar ----------
 function sigue() {
   if (st.ocupado) return; const a = st.actual; suena('toque');
-  if (st.paso === 'elige') return aTamano(); if (st.paso === 'tamano') return conDecora(a) ? aDecora() : aEmpaca(); if (st.paso === 'decora') return aEmpaca(); if (st.paso === 'empaca') return aEntrega();
+  if (st.paso === 'elige') return aTamano(); if (st.paso === 'tamano' && a.mezcla && faltan(a)) return aviso(textoSurtido(a)); if (st.paso === 'tamano') return conDecora(a) ? aDecora() : aEmpaca(); if (st.paso === 'decora') return aEmpaca(); if (st.paso === 'empaca') return aEntrega();
   if (st.paso !== 'entrega') return;
   const falta = (t, sel) => { $('[data-error]').textContent = t; acomoda(); if (sel) $(sel)?.focus(); $('[data-error]').scrollIntoView({ block: 'nearest' }); }, d = st.datos;
   if (st.sub === 'dia') { if (!st.fecha) return falta('Elige un día.'); if (!st.hora) return falta('Elige una hora.'); return st.modo === 'domicilio' ? panelLugar() : panelDatos(); }
@@ -414,7 +448,7 @@ function atras() {
 // ---------- Hojas ----------
 let antesFoco; const cierra = () => { $('#hoja').hidden = true; $('#hoja').innerHTML = ''; antesFoco?.focus?.({ preventScroll: true }); };
 function hoja(html, titulo) { const h = $('#hoja'), nueva = h.hidden; if (nueva) antesFoco = document.activeElement; h.classList.toggle('entra', nueva); h.hidden = false; h.innerHTML = `<div class="hoja" role="dialog" aria-modal="true" aria-label="${titulo}"><header><h2>${titulo}</h2><button class="pildora" data-a="cierra">Cerrar</button></header>${html}</div>`; $('[data-a=cierra]').focus({ preventScroll: true }); }
-const foto = (id) => `<img src="img/${PRODUCTOS[id].modelo}.webp" alt="" loading="lazy">`;
+const foto = (id) => PRODUCTOS[id].disenos ? `<span class="fgal">${PRODUCTOS[id].disenos.filter(d => d.activo).slice(0, 3).map(d => `<i style="${recorteCss(d)}"></i>`).join('')}</span>` : `<img src="img/${PRODUCTOS[id].modelo}.webp" alt="" loading="lazy">`;
 const tarjetaEvento = '<button class="evento" data-a="eventos"><b>¿Es para un evento?</b><span>Calcula tu mesa de postres o pide un pastel a la medida</span></button>';
 function verLista() { hoja((mio.sol.length ? '<button class="btn dos ancho" data-a="mias">Mis cotizaciones</button>' : '') + tarjetaEvento + SECCIONES.map(s => `<h3>${s.nombre}</h3><div class="tarjetas">${s.filas.flat().map(id => { const p = PRODUCTOS[id]; return `<button class="tarjeta" data-a="deLista" data-id="${id}">${foto(id)}<b>${esc(p.nombre)}</b><span>${p.varia ? 'desde ' : ''}${dinero(p.desde)}</span></button>`; }).join('')}</div>`).join(''), 'Menú'); }
 function verCajita() { const libre = st.paso !== 'entrega'; hoja(st.pedidos.map((a, i) => renglon(a, libre ? `<button data-a="quita" data-i="${i}" aria-label="Quitar ${esc(nombreDe(a))}">Quitar</button>` : '')).join('') + `<p class="total"><span>Total estimado</span><span class="precio">${dinero(total())}${st.pedidos.some(a => a.medida) ? '<small> + por cotizar</small>' : ''}</span></p><p class="nota">El envío se calcula al elegir el lugar de entrega.</p>${st.paso === 'vitrina' ? '<div class="fila"><button class="btn dos" data-a="cierra">Seguir viendo</button><button class="btn" data-a="irEntrega">Elegir fecha y entrega</button></div>' : ''}`, 'Mi cotización'); }
@@ -456,9 +490,9 @@ function eventos() {
   c.addEventListener('pointerup', suelta); c.addEventListener('pointercancel', suelta);
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) { if (e.target.id === 'hoja') cierra(); return; } despierta(); const { a, id, i } = b.dataset, A1 = st.actual; ACC[a]?.(id, +i, A1, b); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#hoja').hidden) return cierra(); if (/INPUT|TEXTAREA|BUTTON|SELECT/.test(document.activeElement?.tagName) || !$('#hoja').hidden) return; if (e.key === 'Enter' && st.paso === 'calle') entrar(); if (st.paso === 'vitrina' && /Arrow(Left|Right)/.test(e.key)) aVitrina(st.sec + (e.key === 'ArrowRight' ? 1 : -1)); });
-  let tT; document.addEventListener('input', (e) => { const er = $('[data-error]'); if (er?.textContent) { er.textContent = ''; acomoda(); } const k = e.target.dataset.c, v = e.target.value, a = st.actual; if (e.target.matches('#panel [data-n]')) return ponN(parseFloat(v), false); if (!k) return; if (k.startsWith('d.')) st.datos[k.slice(2)] = v; else if (k.startsWith('l.')) st.lugar[k.slice(2)] = v; else { a[k] = v; clearTimeout(tT); tT = setTimeout(() => { if (k === 'nombre') a.caja?.escribe(v.trim()); if (k === 'texto' && a.puestos?.letrero) { const n = creaAdorno('letrero', a); a.g.remove(a.puestos.letrero); a.g.add(n); a.puestos.letrero = n; } }, 160); } });
+  let tT; document.addEventListener('input', (e) => { const er = $('[data-error]'); if (er?.textContent) { er.textContent = ''; acomoda(); } const k = e.target.dataset.c, v = e.target.value, a = st.actual; if (e.target.matches('#panel [data-n]')) return ponN(parseFloat(v), false); if (e.target.dataset.mz) return ponMezcla({ ...a.mezcla, [e.target.dataset.mz]: clamp(parseInt(v, 10) || 0, 0, 999) }); if (!k) return; if (k.startsWith('d.')) st.datos[k.slice(2)] = v; else if (k.startsWith('l.')) st.lugar[k.slice(2)] = v; else { a[k] = v; clearTimeout(tT); tT = setTimeout(() => { if (k === 'nombre') a.caja?.escribe(v.trim()); if (k === 'texto' && a.puestos?.letrero) { const n = creaAdorno('letrero', a); a.g.remove(a.puestos.letrero); a.g.add(n); a.puestos.letrero = n; } }, 160); } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') alDia(); });
-  document.addEventListener('change', (e) => { const i = e.target; if ('medir' in i.dataset) return ponMedir(i.checked); if (i.matches('#panel [data-n]')) return ponN(parseFloat(i.value) || st.actual.n, true); if (i.dataset.c?.includes('.')) guardaBorrador(); });
+  document.addEventListener('change', (e) => { const i = e.target; if (i.dataset.mz) { i.value = st.actual.mezcla[i.dataset.mz] || 0; return; } if ('medir' in i.dataset) return ponMedir(i.checked); if (i.matches('#panel [data-n]')) return ponN(parseFloat(i.value) || st.actual.n, true); if (i.dataset.c?.includes('.')) guardaBorrador(); });
   document.addEventListener('toggle', (e) => { if (e.target.matches?.('#panel details')) acomoda(); }, true);
   // teclado del celular abierto: el panel sube con él
   visualViewport?.addEventListener('resize', () => { const f = innerHeight - visualViewport.height; $('#panel').style.bottom = f > 120 && !ancha() ? `${f + 8}px` : ''; $('#panel').style.maxHeight = f > 120 && !ancha() ? `${visualViewport.height - 70}px` : ''; });
@@ -472,7 +506,8 @@ const ACC = {
   sonido: () => { alternarSonido(); pintaBarra(); }, sec: (_, i) => { if (!st.ocupado) { suena('banda'); aVitrina(i); } }, deLista: (id) => { cierra(); if (st.ocupado) return; if (enviado()) reinicia(); else if (st.paso === 'entrega') return aviso('Termina esta cotización o regresa a la vitrina'); if (st.actual) limpia(); if (fachada) fachada.grupo.visible = false; E.mano = null; elegir(id); },
   mias: verMias, privacidad, repite: (_, i) => { cierra(); repite(i); }, lugar: (_, i) => { suena('toque'); usaLugar(mio.lugares[i] || { dir: '' }); panelLugar(); guardaBorrador(); if (i < 0) $('[data-c="l.dir"]').focus(); },
   olvida: () => { olvida(); st.datos = { nombre: '', telefono: '', ocasion: '', notas: '' }; st.lugar = { dir: '', ref: '', km: null }; if (!st.pedidos.length) guardado('dv_menu_borrador', ''); else guardaBorrador(); cierra(); pintaBarra(); if (st.sub === 'datos') panelDatos(); aviso('Este teléfono ya no guarda tus datos'); },
-  rapida: (_, i) => { if (!st.ocupado) { suena('toque'); ponN(i, true); } }, pisos: (_, i, a) => { if (st.ocupado || a.pisos === i) return; a.pisos = i; transforma(); }, modoP: (id, _, a) => { if (st.ocupado || a.modo === id) return; a.modo = id; a.cant = 1; a.n = id === 'pieza' ? PRODUCTOS[a.id].pza.lote || 6 : PRODUCTOS[a.id].entero.base; transforma(); }, eventos: eventos3, copia: guardaCopia, hora: (id) => { st.hora = id; suena('toque'); panelDia(); guardaBorrador(); },
+  mz: (id, i, a) => ponMezcla({ ...a.mezcla, [id]: Math.max(0, (a.mezcla[id] || 0) + i) }, i > 0 && id), parejo: (_, i, a) => ponMezcla(reparte(opciones(a.id).map(x => x.id), i)),
+  rapida: (_, i) => { if (!st.ocupado) { suena('toque'); ponN(i, true); } }, pisos: (_, i, a) => { if (st.ocupado || a.pisos === i) return; a.pisos = i; transforma(); }, modoP: (id, _, a) => { if (st.ocupado || a.modo === id) return; a.modo = id; a.cant = 1; a.n = id === 'pieza' ? PRODUCTOS[a.id].pza.lote || Math.max(6, PRODUCTOS[a.id].pza.min || 1) : PRODUCTOS[a.id].entero.base; transforma(); }, eventos: eventos3, copia: guardaCopia, hora: (id) => { st.hora = id; suena('toque'); panelDia(); guardaBorrador(); },
   mapa: () => abrirMapa(st.lugar, (l) => { const antes = st.lugar.dir; Object.assign(st.lugar, l, { dir: l.dir || (antes === 'Punto marcado en el mapa' ? '' : antes) }); panelLugar(); guardaBorrador(); }, (t) => { const e = $('[data-error]'); if (e) e.textContent = t; }), menos: (_, __, a) => { if (a.cant > 1) { a.cant--; cuantos(a); } }, mas: (_, __, a) => { if (a.cant < 20) { a.cant++; cuantos(a); } }, deco: (id) => decora(id),
   liston: (id, _, a, b) => { a.liston = id; $$('.listones button').forEach(x => x.setAttribute('aria-pressed', x === b)); const c = LISTONES.find(l => l.id === id).c; a.caja?.color(c); suena('liston'); E.par.estalla([carro.position.x, BY + (a.caja?.alto || 1.5) + 0.3, BZ], 22, { tipo: ['brillo', 'corazon'], colores: [c, '#fff'], vel: 3, tam: 0.24 }); },
   modo: (id) => { if (!st.ocupado) cambiaModo(id); }, otroDia: () => otroDia(), mes: (_, i) => { otroDia(i); $(`[data-a=mes][data-i="${i}"]:not(:disabled)`)?.focus(); }, fecha: (id) => { cierra(); ACC.dia(id); }, otraHora, horaLibre: (id) => { cierra(); ACC.hora(id); },

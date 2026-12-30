@@ -1,19 +1,37 @@
 // Cuentas de la cotización: presentaciones, envío, resumen y lo que se manda a la app.
-import { PRODUCTOS, DECORACIONES, LISTONES, SEGUNDO_PISO, dinero, precioPersonas, precioPiezas, medidas } from './productos.js';
+import { PRODUCTOS, DECORACIONES, LISTONES, SEGUNDO_PISO, dinero, precioPersonas, precioPiezas, medidas, opciones } from './productos.js';
 import { NEGOCIO, ENVIO, ANTICIPO } from './config.js';
-import { kmEntre, envioPorKm } from './datos.js';
+import { kmEntre, envioPorKm, precioMezcla, textoMezcla } from './datos.js';
 import { clamp } from './base.js';
 
 const plural = (p, n) => n === 1 ? p : p.endsWith('ción') ? p.replace('ción', 'ciones') : `${p}s`;
+/** Reparte n lo más parejo posible */
+export const reparte = (ids, n) => Object.fromEntries(ids.map((id, i) => [id, Math.floor(n / ids.length) + (i < n % ids.length ? 1 : 0)]).filter(x => x[1]));
+/** Revisa el surtido: quita lo que ya no hay y cuenta las piezas. Si no trae, propone uno */
+export function conMezcla(a) {
+  const o = a.modo === 'pieza' && !a.medida ? opciones(a.id).map(x => x.id) : []; if (!o.length) { delete a.mezcla; return a; }
+  a.mezcla = a.mezcla ? Object.fromEntries(o.filter(id => a.mezcla[id] > 0).map(id => [id, Math.min(200, Math.round(a.mezcla[id]))])) : PRODUCTOS[a.id].disenos ? reparte(o, a.n) : { [a.id]: a.n };
+  a.n = Object.values(a.mezcla).reduce((s, n) => s + n, 0); return a;
+}
+const partesDe = (a) => opciones(a.id).filter(o => a.mezcla[o.id]).map(o => ({ ...o, n: a.mezcla[o.id] }));
+/** Varios sabores en la misma caja: cada sabor usa su propia receta */
+const variosSabores = (a) => a.mezcla && !PRODUCTOS[a.id].disenos && Object.keys(a.mezcla).length > 1;
 /** Lo que se eligió, listo para dibujar y cobrar */
 export function presDe(a) {
   const P = PRODUCTOS[a.id], e = P.entero;
+  if (a.mezcla) {
+    const l = partesDe(a), cuantas = `${a.n} ${plural(P.pza.nombre, a.n)}`;
+    return { id: 'pieza', nombre: P.disenos || l.length > 1 ? `${cuantas} (${textoMezcla(l.map(x => [x.nombre, x.n]))})` : cuantas, precio: P.disenos ? precioMezcla(P, a.mezcla) : l.reduce((s, x) => s + precioPiezas(x.producto.pza, x.n), 0), forma: 'mezcla', n: Math.min(a.n, 18), op: {}, modelos: l.map(x => [x.diseno ? `${P.modelo}:${x.id}` : x.producto.modelo, x.n]) };
+  }
   if (a.modo === 'pieza') return { id: 'pieza', nombre: `${a.n} ${plural(P.pza.nombre, a.n)}`, precio: precioPiezas(P.pza, a.n), forma: 'pieza', n: Math.min(a.n, 18), op: {} };
   if (e.fijo) return { id: 'completo', nombre: e.fijo, precio: e.precio, forma: 'entero', n: 1, op: {}, tope: P.tope };
   const dos = a.pisos === 2 && e.pisos && a.n >= 25;
   return { id: a.medida ? 'medida' : 'completo', nombre: `Para ${a.n} personas${dos ? ', dos pisos' : ''}`, precio: a.medida ? 0 : precioPersonas(e, a.n) + (dos ? SEGUNDO_PISO : 0), forma: 'entero', n: 1, op: { corte: 0, ...(dos ? { pisos: 2 } : {}) }, tam: e.plancha ? clamp(0.55 + 0.45 * Math.sqrt(a.n / 100), 0.72, 1.12) : clamp(0.62 + 0.36 * Math.sqrt(a.n / 30), 0.8, 1.18), tope: dos ? P.tope2 : P.tope, mide: medidas(e, a.n, dos ? 2 : 1) };
 }
-export const nombreDe = (a) => a.medida ? 'Pastel a la medida' : PRODUCTOS[a.id].nombre;
+export function nombreDe(a) {
+  if (a.medida) return 'Pastel a la medida'; if (!a.mezcla || PRODUCTOS[a.id].disenos) return PRODUCTOS[a.id].nombre; const l = partesDe(a), z = PRODUCTOS[a.id].pza.nombre;
+  return l.length === 1 ? l[0].producto.nombre : `${plural(z, 2).replace(/^./, c => c.toUpperCase())} ${z.endsWith('a') ? 'surtidas' : 'surtidos'}`;
+}
 export const totalDe = (a) => (presDe(a).precio + DECORACIONES.reduce((s, d) => s + (a.decos.has(d.id) ? d.precio : 0), 0)) * a.cant;
 export const detalles = (a) => [...a.decos].map(i => i === 'letrero' ? `letrero “${a.texto}”` : DECORACIONES.find(x => x.id === i).nombre.toLowerCase()).concat(a.medida ? [a.medida.sabor, a.medida.idea, a.medida.presupuesto && `presupuesto ${a.medida.presupuesto}`] : [`listón ${(LISTONES.find(l => l.id === a.liston) || LISTONES[0]).nombre.toLowerCase()}`], a.nombre && `para ${a.nombre}`, a.tarjeta && `tarjeta: “${a.tarjeta}”`).filter(Boolean);
 
@@ -31,7 +49,7 @@ export function solicitud(st) {
   const corta = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
   // el enlace del mapa va completo: lo demás se recorta para caber en 500
   const notas = [`Folio ${st.folio}`, `Hora: ${st.hora || 'por acordar'}`, d.ocasion && `Ocasión: ${d.ocasion}`, dom ? `Entrega: ${corta(l.dir, 130)}` : 'Pasa a recoger', dom && enlaceMapa(l), dom && l.ref && `Ref: ${corta(l.ref, 80)}`, d.notas && `Notas: ${corta(d.notas, 110)}`].filter(Boolean).join('\n').slice(0, 500);
-  const items = st.pedidos.map(a => ({ recetaId: a.medida ? '' : a.id, presentacionId: presDe(a).id, nombre: nombreDe(a), presentacion: [presDe(a).nombre, ...detalles(a)].join(', '), cantidad: a.cant, precio: totalDe(a) / a.cant }));
+  const items = st.pedidos.flatMap(a => variosSabores(a) ? partesDe(a).map((x, i) => ({ recetaId: x.id, presentacionId: 'pieza', nombre: x.producto.nombre, presentacion: [`${x.n} ${plural(x.producto.pza.nombre, x.n)}`, `caja surtida de ${a.n}`, ...(i ? [] : detalles(a))].join(', '), cantidad: 1, precio: precioPiezas(x.producto.pza, x.n) })) : [{ recetaId: a.medida ? '' : a.mezcla && !PRODUCTOS[a.id].disenos ? partesDe(a)[0].id : a.id, presentacionId: presDe(a).id, nombre: nombreDe(a), presentacion: [presDe(a).nombre, ...detalles(a)].join(', '), cantidad: a.cant, precio: totalDe(a) / a.cant }]);
   if (dom) items.push({ recetaId: '', presentacionId: 'envio', nombre: 'Envío a domicilio', presentacion: c.envio === null ? 'Por confirmar' : `${l.km} km aprox.`, cantidad: 1, precio: c.envio || 0 });
   return { id: st.clave || st.folio, nombre: corta(d.nombre, 80), telefono: corta(d.telefono, 20), fecha: st.fecha, notas, items: items.slice(0, 30), creado: Date.now() };
 }

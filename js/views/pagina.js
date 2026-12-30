@@ -3,8 +3,9 @@
 import { store } from '../core/store.js';
 import * as nube from '../core/cloud.js';
 import { dinero, esc, fechaAmigable, isoLocal, hoyISO, nuevoId, telefonoCorto } from '../core/format.js';
-import { CATEGORIAS, DOC_PAGINA, FABRICA, LLAVE, MAX_LISTONES, MODELOS, envioPorKm, huella, limpia, sinUbicar } from '../core/pagina.js';
-import { abrePagina, ajustesPagina, cambiaClave, enlacePagina, enlacePrueba, guardaPagina, hayCambios, paginaAbierta, paginaPublicada, programa, publica, seVende } from '../core/conexion.js';
+import { CATEGORIAS, DOC_PAGINA, FABRICA, LLAVE, MAX_DISENOS, MAX_LISTONES, MODELOS, enTemporada, envioPorKm, huella, limpia, nombreDiseno, recorteCss, sinUbicar } from '../core/pagina.js';
+import { abrePagina, ajustesPagina, cambiaClave, enlacePagina, enlacePrueba, guardaPagina, hayCambios, paginaAbierta, paginaPublicada, programa, publica, seVende, sinFotos } from '../core/conexion.js';
+import { recorta } from '../core/recorte.js';
 import { icon } from '../ui/icons.js';
 import { abrirSheet, activarSegmentado, confirmar, copiarTexto, segmentado, toast, vibrar } from '../ui/ui.js';
 import { cabeceraVolver, activarVolver } from './comun.js';
@@ -12,7 +13,12 @@ import { abrirMapa } from './mapa.js';
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const DETALLES = [['letrero', 'Letrero'], ['velas', 'Velas'], ['flores', 'Flores'], ['chispas', 'Perlas']];
-const foto = (modelo) => `menu/img/${modelo}.webp`;
+const foto = (modelo) => `menu/img/${modelo}.webp`, deFabrica = (modelo) => FABRICA.productos.find(p => p.modelo === modelo);
+const figura = (d) => `<i class="dis-figura" style="${recorteCss(d, 'menu/')}"></i>`;
+const imagen = (p) => p.disenos ? `<span class="pag-foto dis-foto">${p.disenos[0] ? figura(p.disenos[0]) : ''}</span>` : `<img class="pag-foto" src="${foto(p.modelo)}" alt="" loading="lazy" width="56" height="56">`;
+// Temporada: se guarda mes y día, y se repite cada año
+const mesDia = (t) => new Date(`2024-${t}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+const cuando = (p) => !p.temporada ? '' : enTemporada(p) ? `Hasta el ${mesDia(p.temporada.hasta)}` : `Regresa el ${mesDia(p.temporada.desde)}`;
 const estado = { tab: 'productos' };
 
 // ---------------------------------------------------------------------
@@ -24,7 +30,7 @@ const dejaVista = () => { try { localStorage.setItem(LLAVE, JSON.stringify(publi
 async function publicar() {
   const datos = publica();
   await nube.escribir('catalogo', { id: DOC_PAGINA, datos: JSON.stringify(datos), actualizado: Date.now() });
-  store.setAjustes({ paginaPublicada: { huella: huella(datos), fecha: Date.now(), datos } });
+  store.setAjustes({ paginaPublicada: { huella: huella(datos), fecha: Date.now(), datos: sinFotos(datos) } });
 }
 
 const falla = (err) => { console.error(err); toast(/permission/.test(`${err.code}${err.message}`) ? 'La nube no dio permiso' : 'No se pudo. Revisa tu conexión.', { tipo: 'error' }); };
@@ -88,7 +94,7 @@ function escucha(zona, alGuardar) {
       else if (era && !i.checked) toast('Se apagó solo aquí: su receta también la usa otro producto de la página');
     } else {
       const n = i.type === 'number' || 'num' in i.dataset;
-      if (n && i.value === '' && !/lote$/i.test(r)) return no('Escribe un número');
+      if (n && i.value === '' && !/lote$|pza\.min$/i.test(r)) return no('Escribe un número');
       if (r.endsWith('.nombre') && !i.value.trim()) return no('El nombre no puede quedar vacío');
       pon(r, n && i.value !== '' ? Number(i.value) : i.value); const rs = graba();
       if (rs.length) toast(`El precio también cambió en la receta ${rs[0].nombre}`);
@@ -110,7 +116,7 @@ const VER = {
   productos: () => `${CATEGORIAS.map(c => {
     const l = A.productos.map((p, i) => [p, i]).filter(([p]) => p.cat === c.id);
     return l.length ? `<div class="seccion"><h2>${c.nombre}</h2></div><div class="tarjeta pag-lista">${l.map(([p, i]) => `<div class="pag-linea ${p.activo ? '' : 'apagado'}">
-      <button class="pag-prod" data-edita="${esc(p.id)}"><img src="${foto(p.modelo)}" alt="" loading="lazy" width="56" height="56"><span><b>${esc(p.nombre)}</b><small>${p.activo ? resumen(p) : store.byId('recetas', p.receta)?.activa === false ? 'Pausado' : 'No se muestra'}${store.byId('recetas', p.receta) ? '' : '. Sin receta ligada'}</small></span></button>
+      <button class="pag-prod" data-edita="${esc(p.id)}">${imagen(p)}<span><b>${esc(p.nombre)}</b><small>${p.activo ? p.disenos && !p.disenos.some(d => d.activo) ? 'Agrega un diseño para mostrarlo' : [resumen(p), cuando(p)].filter(Boolean).join('. ') : store.byId('recetas', p.receta)?.activa === false ? 'Pausado' : 'No se muestra'}${store.byId('recetas', p.receta) ? '' : '. Sin receta ligada'}</small></span></button>
       ${sw(`productos.${i}.activo`, `Mostrar ${p.nombre}`)}</div>`).join('')}</div>` : '';
   }).join('')}<button class="btn btn-suave btn-bloque mt" data-nuevo>${icon('plus', { size: 18 })}Agregar producto</button>`,
 
@@ -285,7 +291,7 @@ function editarProducto(id) {
     sheet.el.querySelector('.sheet-cab h2').textContent = p.nombre;
     const y = sheet.cuerpo.scrollTop, foco = document.activeElement?.dataset?.r;
     sheet.cuerpo.querySelector('[data-c]').innerHTML = `
-      ${linea('Se muestra en la página', sw(`${r}.activo`, 'Se muestra en la página'), '', `<img class="pag-foto" src="${foto(p.modelo)}" alt="">`)}
+      ${linea('Se muestra en la página', sw(`${r}.activo`, 'Se muestra en la página'), '', imagen(p))}
       ${texto(`${r}.nombre`, 'Nombre', 32)}
       <div class="campo"><label for="${r}.desc">Descripción</label><textarea id="${r}.desc" rows="2" maxlength="110" data-r="${r}.desc">${esc(p.desc)}</textarea></div>
       ${e ? (e.fijo ? `<div class="pag-dos">${texto(`${r}.entero.fijo`, 'Cómo se vende', 30)}${pesos(`${r}.entero.precio`, 'Precio')}</div>`
@@ -293,7 +299,12 @@ function editarProducto(id) {
           <p class="muted mb" style="font-size:.85rem">Sale a ${dinero(Math.round(e.precio / e.base * 100) / 100)} por persona. Los demás tamaños se calculan solos.</p>
           ${m.tope2 ? linea('Se puede pedir de dos pisos', sw(`${r}.entero.pisos`, 'Dos pisos')) : ''}`) : ''}
       ${e && !e.fijo && m.piezas ? linea('También se vende por pieza', `<label class="interruptor"><input type="checkbox" role="switch" data-pza aria-label="También se vende por pieza" ${z ? 'checked' : ''}><span></span></label>`) : ''}
-      ${z ? `<div class="pag-dos">${texto(`${r}.pza.nombre`, 'La pieza se llama', 16)}${pesos(`${r}.pza.precio`, 'Precio de una')}${e ? '' : num(`${r}.pza.lote`, 'Paquete de (piezas)', 'placeholder="Sin paquete"') + pesos(`${r}.pza.precioLote`, 'Precio del paquete')}</div>` : ''}
+      ${z ? `<div class="pag-dos">${texto(`${r}.pza.nombre`, 'La pieza se llama', 16)}${pesos(`${r}.pza.precio`, 'Precio de una')}${e ? '' : num(`${r}.pza.lote`, 'Paquete de (piezas)', 'placeholder="Sin paquete"') + pesos(`${r}.pza.precioLote`, 'Precio del paquete') + num(`${r}.pza.min`, 'Pedido mínimo (piezas)', 'placeholder="Sin mínimo"')}</div>` : ''}
+      ${p.disenos ? `<h3 class="pag-h3">Diseños</h3><div class="pag-lista dis-lista">${p.disenos.map((d, k) => `<div class="pag-linea ${d.activo ? '' : 'apagado'}"><button class="pag-prod" data-diseno="${k}"><span class="pag-foto dis-foto">${figura(d)}</span><span><b>${esc(d.nombre)}</b><small>${dinero(d.precio ?? z.precio)}</small></span></button>${sw(`${r}.disenos.${k}.activo`, `Ofrecer ${d.nombre}`)}</div>`).join('')}</div>${p.disenos.length < MAX_DISENOS ? `<button class="btn btn-suave btn-bloque mt" data-diseno="nuevo">${icon('plus', { size: 18 })}Agregar diseño</button>` : ''}` : ''}
+      ${z && !e && !p.disenos ? linea('Se combina en la misma caja', `<label class="interruptor"><input type="checkbox" role="switch" data-surtido aria-label="Se combina en la misma caja" ${p.surtido === false ? '' : 'checked'}><span></span></label>`, `Con otros de la misma vitrina que se vendan por ${esc(z.nombre)}`) : ''}
+      <h3 class="pag-h3">Temporada</h3>
+      ${linea('Solo por temporada', `<label class="interruptor"><input type="checkbox" role="switch" data-temporada aria-label="Solo por temporada" ${p.temporada ? 'checked' : ''}><span></span></label>`, p.temporada ? (enTemporada(p) ? 'Hoy se muestra. Se repite cada año.' : `Regresa solo el ${mesDia(p.temporada.desde)}`) : 'Se muestra todo el año')}
+      ${p.temporada ? `<div class="pag-dos">${[['desde', 'Desde'], ['hasta', 'Hasta']].map(([q, t]) => `<div class="campo"><label for="tem-${q}">${t}</label><input id="tem-${q}" type="date" data-tem="${q}" value="${+hoyISO().slice(0, 4) + (q === 'hasta' && p.temporada.hasta < p.temporada.desde ? 1 : 0)}-${p.temporada[q]}"></div>`).join('')}</div>` : ''}
       <h3 class="pag-h3">Organización</h3>
       <div class="pag-dos"><div class="campo"><label for="${r}.cat">Vitrina</label><select id="${r}.cat" data-r="${r}.cat">${CATEGORIAS.map(c => `<option value="${c.id}" ${c.id === p.cat ? 'selected' : ''}>${c.nombre}</option>`).join('')}</select></div>
         <div class="campo"><label for="${r}.receta">Receta que usa</label><select id="${r}.receta" data-r="${r}.receta"><option value="no">Ninguna</option>${store.get('recetas').map(x => `<option value="${esc(x.id)}" ${String(x.id) === p.receta ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div></div>
@@ -304,16 +315,60 @@ function editarProducto(id) {
   pinta();
   escucha(sheet.cuerpo, pinta);
   sheet.cuerpo.addEventListener('change', (e) => {
-    if (!('pza' in e.target.dataset)) return; const p = A.productos.find(x => x.id === id);
+    const p = A.productos.find(x => x.id === id), q = e.target.dataset;
+    if ('temporada' in q) { if (e.target.checked) p.temporada = { desde: hoyISO().slice(5), hasta: isoLocal(new Date(Date.now() + 30 * 864e5)).slice(5) }; else delete p.temporada; graba(); return pinta(); }
+    if (q.tem) { if (e.target.value) p.temporada[q.tem] = e.target.value.slice(5); graba(); return pinta(); }
+    if ('surtido' in q) { if (e.target.checked) delete p.surtido; else p.surtido = false; return void graba(); }
+    if (!('pza' in q)) return;
     if (e.target.checked) p.pza = { ...(FABRICA.productos.find(f => f.id === p.modelo).pza || { nombre: 'rebanada', precio: 30 }) }; else delete p.pza;
     graba(); pinta();
   });
   sheet.cuerpo.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.diseno) return editarDiseno(id, b.dataset.diseno === 'nuevo' ? null : +b.dataset.diseno, pinta);
     if (b.dataset.mueve) { const i = A.productos.findIndex(p => p.id === id), l = A.productos.map((x, k) => [x, k]).filter(([x]) => x.cat === A.productos[i].cat).map(([, k]) => k), o = l[l.indexOf(i) + Number(b.dataset.mueve)]; if (o == null) return; [A.productos[i], A.productos[o]] = [A.productos[o], A.productos[i]]; graba(); pinta(); toast('Orden guardado'); }
     if ('borra' in b.dataset) { A.productos = A.productos.filter(p => p.id !== id); sheet.cerrar(); graba('Producto eliminado', { deshacer: true }); }
   });
   sheet.el.querySelector('[data-listo]').onclick = () => { document.activeElement?.blur(); sheet.cerrar(); };
+}
+
+// ---------------------------------------------------------------------
+// Diseños de galleta: de una foto a su figura. En la página salen en 3D con ese mismo contorno
+// ---------------------------------------------------------------------
+function editarDiseno(pid, k, alTerminar) {
+  const p = A.productos.find(x => x.id === pid), nuevo = k == null, d = nuevo ? { id: nuevoId('d-'), nombre: '', activo: true } : { ...p.disenos[k] };
+  const sheet = abrirSheet({ alto: 'full', titulo: nuevo ? 'Agregar diseño' : 'Editar diseño', contenido: `
+      <div data-ver></div><div class="dis-encuadre" hidden><canvas width="600" height="600" aria-label="Arrastra para acomodar la galleta"></canvas></div>
+      <div data-ajuste hidden><div class="campo"><label for="dz">Acercar</label><input id="dz" type="range" min="1" max="8" step="0.05" value="1"></div>
+        <div class="campo"><label for="dt">Quitar más fondo</label><input id="dt" type="range" min="8" max="40" step="1" value="20"></div></div>
+      <label class="btn btn-suave btn-bloque mb" data-elige>${icon('plus', { size: 18 })}<span></span><input type="file" accept="image/*" hidden></label>
+      <div class="campo"><label for="dn">Nombre</label><input id="dn" type="text" maxlength="20" value="${esc(d.nombre)}" placeholder="Ej. Arbolito"></div>
+      <div class="campo"><label for="dp">Precio, si es distinto</label><div class="prefijo"><span>$</span><input id="dp" type="number" inputmode="decimal" min="0" step="any" value="${d.precio ?? ''}" placeholder="${p.pza.precio}"></div></div>`,
+    pie: `${nuevo ? '' : `<button class="btn btn-texto" data-borra style="color:var(--rojo);flex:0 0 auto">${icon('basura', { size: 18 })}Eliminar</button>`}<button class="btn btn-primario" style="flex:1" data-ok>${nuevo ? 'Agregar' : 'Guardar'}</button>` });
+  const q = (s) => sheet.el.querySelector(s), cv = q('canvas'), x = cv.getContext('2d'), v = { x: 0, y: 0, z: 1 }; let img = null, t;
+  const muestra = () => { q('[data-ver]').innerHTML = d.foto ? `<div class="dis-ver">${figura(d)}</div>` : `<p class="muted mb">${img ? 'No se distingue la galleta. Acércala, mueve el control o usa una foto con fondo liso.' : 'Usa una foto tomada desde arriba, con fondo liso y claro. Si salen varias galletas, después eliges una.'}</p>`; q('[data-elige] span').textContent = d.foto || img ? 'Cambiar foto' : 'Elegir foto'; };
+  const corta = () => { const r = recorta(cv, { tol: +q('#dt').value }); if (r) Object.assign(d, r); else { delete d.foto; delete d.borde; } muestra(); };
+  const dibuja = () => { if (!img) return; const l = Math.min(img.width, img.height) / v.z; v.x = Math.min(img.width - l / 2, Math.max(l / 2, v.x)); v.y = Math.min(img.height - l / 2, Math.max(l / 2, v.y)); x.imageSmoothingQuality = 'high'; x.drawImage(img, v.x - l / 2, v.y - l / 2, l, l, 0, 0, 600, 600); clearTimeout(t); t = setTimeout(corta, 140); };
+  muestra();
+  q('input[type=file]').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const i = new Image(), u = URL.createObjectURL(f);
+    try { await new Promise((ok, mal) => { i.onload = ok; i.onerror = mal; i.src = u; }); } catch { return toast('No se pudo abrir esa foto', { tipo: 'error' }); }
+    const m = Math.min(1, 1800 / Math.max(i.naturalWidth, i.naturalHeight)); img = document.createElement('canvas'); img.width = Math.round(i.naturalWidth * m); img.height = Math.round(i.naturalHeight * m); img.getContext('2d').drawImage(i, 0, 0, img.width, img.height); URL.revokeObjectURL(u);
+    Object.assign(v, { x: img.width / 2, y: img.height / 2, z: 1 }); q('#dz').value = 1; q('#dt').value = 20; q('.dis-encuadre').hidden = q('[data-ajuste]').hidden = false; dibuja();
+  };
+  q('#dz').oninput = (e) => { v.z = +e.target.value; dibuja(); }; q('#dt').oninput = () => { clearTimeout(t); t = setTimeout(corta, 140); };
+  let a = null; cv.onpointerdown = (e) => { a = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }; cv.onpointerup = cv.onpointercancel = () => { a = null; };
+  cv.onpointermove = (e) => { if (!a || !img) return; const f = Math.min(img.width, img.height) / v.z / cv.clientWidth; v.x -= (e.clientX - a[0]) * f; v.y -= (e.clientY - a[1]) * f; a = [e.clientX, e.clientY]; dibuja(); };
+  q('[data-ok]').onclick = () => {
+    if (img) { clearTimeout(t); corta(); } d.nombre = nombreDiseno(q('#dn').value); const pr = q('#dp').value;
+    if (!d.foto) return toast(img ? 'Acomoda la galleta hasta que se vea recortada' : 'Elige una foto', { tipo: 'error' });
+    if (!d.nombre) { toast('Escribe el nombre', { tipo: 'error' }); q('#dn').focus(); return; }
+    const P = A.productos.find(y => y.id === pid); if (P.disenos.some((y, i) => i !== k && y.nombre.toLowerCase() === d.nombre.toLowerCase())) return toast('Ya tienes un diseño con ese nombre', { tipo: 'error' });
+    if (pr === '') delete d.precio; else d.precio = Number(pr);
+    if (nuevo && JSON.stringify(A).length + d.foto.length > 600000) return toast('Ya son muchas fotos. Elimina un diseño que no uses.', { tipo: 'error' });
+    if (nuevo) P.disenos.push(d); else P.disenos[k] = d; sheet.cerrar(); graba(nuevo ? 'Diseño agregado' : 'Diseño guardado'); alTerminar();
+  };
+  q('[data-borra]')?.addEventListener('click', () => { A.productos.find(y => y.id === pid).disenos.splice(k, 1); sheet.cerrar(); graba('Diseño eliminado', { deshacer: true }); alTerminar(); });
 }
 
 // ---------------------------------------------------------------------
@@ -345,7 +400,7 @@ function nuevoProducto() {
       <div class="campo"><label for="pn">Nombre</label><input id="pn" type="text" maxlength="32"></div>
       <div class="campo"><label for="pc">Vitrina</label><select id="pc">${CATEGORIAS.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('')}</select></div>
       <p class="etq">¿A cuál se parece?</p><p class="muted" style="font-size:.85rem;margin:2px 0 10px">Usa ese dibujo y empieza con sus precios. Después los cambias.</p>
-      <div class="pag-moldes">${Object.keys(MODELOS).map(m => `<button data-molde="${m}" aria-pressed="${m === n.modelo}" aria-label="${esc(FABRICA.productos.find(p => p.id === m).nombre)}"><img src="${foto(m)}" alt="" loading="lazy"></button>`).join('')}</div>`,
+      <div class="pag-moldes">${Object.keys(MODELOS).map(m => `<button data-molde="${m}" aria-pressed="${m === n.modelo}" aria-label="${esc(MODELOS[m].disenos ? 'Galletas decoradas' : deFabrica(m).nombre)}">${MODELOS[m].disenos ? `<span class="dis-molde">${deFabrica(m).disenos.slice(0, 1).map(figura).join('')}</span>` : `<img src="${foto(m)}" alt="" loading="lazy">`}</button>`).join('')}</div>`,
     pie: '<button class="btn btn-primario btn-bloque" data-crea>Agregar</button>',
   });
   const q = (s) => sheet.el.querySelector(s);
@@ -353,7 +408,7 @@ function nuevoProducto() {
   q('#pr')?.addEventListener('change', (e) => { const r = store.byId('recetas', e.target.value); if (r) q('#pn').value = r.nombre.trim().slice(0, 32); });
   q('[data-crea]').onclick = () => {
     n.nombre = q('#pn').value.trim(); if (!n.nombre) { toast('Escribe el nombre', { tipo: 'error' }); q('#pn').focus(); return; }
-    const m = structuredClone(FABRICA.productos.find(p => p.id === n.modelo)), id = nuevoId('p-');
+    const m = structuredClone(deFabrica(n.modelo)), id = nuevoId('p-'); delete m.temporada; if (m.disenos) m.disenos = [];
     const r = store.byId('recetas', q('#pr')?.value || '');
     if (r) { // empieza con lo que ya dice la receta
       const v = (k) => Number((r.presentaciones || []).find(x => Number(x.porciones) === k)?.precio) || 0, rinde = Number(r.rinde) || 1;

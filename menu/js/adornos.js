@@ -57,6 +57,29 @@ export function crearCaja(w, h, d, color = '#6B1B31') {
   return { grupo: g, pon, escribe, color: (c) => ml.color.set(c), etiqueta: et, alto: h + 0.26, ancho: w, fondo: d };
 }
 
+/** De un surtido grande se enseñan `max`, en proporción y con al menos una de cada una */
+export function muestra(l, max = 18) {
+  const t = l.reduce((s, x) => s + x[1], 0); if (t <= max) return l; const r = l.filter(x => x[1] > 0).map(([id, n]) => ({ id, q: n * max / t, n: Math.max(1, Math.floor(n * max / t)) }));
+  let d = max - r.reduce((s, x) => s + x.n, 0); while (d) { const x = r.filter(y => d > 0 || y.n > 1).sort((a, b) => d > 0 ? (b.q - b.n) - (a.q - a.n) : (a.q - a.n) - (b.q - b.n))[0]; x.n += Math.sign(d); d -= Math.sign(d); } return r.map(x => [x.id, x.n]);
+}
+/**
+ * Piezas distintas juntas: en charola, o de pie en gradas si son galletas.
+ * userData.mueve(id, y, giro) levanta la última de ese tipo, para verla caer en su lugar.
+ */
+export function surtido(ids, gradas = false) {
+  const n = ids.length, col = gradas ? Math.max(1, n <= 3 ? n : n <= 6 ? 3 : n <= 12 ? 4 : 5) : n <= 6 ? 3 : n <= 12 ? 4 : n <= 15 ? 5 : 6, fil = Math.max(1, Math.ceil(n / col)), g = grupo(), dentro = grupo(), o = new THREE.Object3D(), tipos = [...new Set(ids)];
+  const paso = gradas ? 1.24 : tipos.length ? Math.max(...tipos.map(id => { const t = new THREE.Box3().setFromObject(crearPostre(id, 'pieza')).getSize(new THREE.Vector3()); return Math.max(t.x, t.z); })) * 1.03 : 1.4;
+  const esc = Math.min(1, 3.0 / (Math.max(gradas ? 2 : 3, col) * paso)), SUBE = 0.62, HONDO = 0.46, donde = (i) => { const f = Math.floor(i / col), en = f === fil - 1 ? n - col * (fil - 1) : col, x = (i % col - (en - 1) / 2) * paso; return gradas ? [x, 0.2 + f * SUBE, ((fil - 1) / 2 - f) * HONDO + 0.06, -0.2, ((i * 1.7) % 0.6 - 0.3) * 0.16] : [x, 0.07 / esc, (f - (fil - 1) / 2) * paso, 0, (i * 1.7) % 0.6 - 0.3]; };
+  const pon = (i, dy = 0, giro = 0) => { const [x, y, z, rx, r] = donde(i); o.position.set(x, y + dy, z); o.rotation.set(rx, gradas ? giro : r + giro, gradas ? r : 0, 'YXZ'); o.updateMatrix(); return o.matrix; }, mallas = {};
+  for (const id of tipos) { const l = ids.map((x, i) => x === id ? i : -1).filter(i => i >= 0); mallas[id] = { l, ims: crearPostre(id, 'pieza').children.map(h => { const im = new THREE.InstancedMesh(h.geometry, h.material, l.length); im.castShadow = h.castShadow; im.receiveShadow = h.receiveShadow; im.renderOrder = h.renderOrder; l.forEach((i, k) => im.setMatrixAt(k, pon(i))); im.computeBoundingBox(); im.computeBoundingSphere(); im.frustumCulled = false; dentro.add(im); return im; }) }; }
+  if (gradas) { const w = Math.max(2, col) * paso + 0.14, carton = M.mate('#EFE4D3', { roughness: 0.75 }), est = grupo(); for (let f = 0; f < fil; f++) { const y = 0.2 + f * SUBE, z = ((fil - 1) / 2 - f) * HONDO; est.add(pieza(cajaR(w, y, HONDO, 0.02, 2), carton, 0, y / 2, z), pieza(cajaR(w + 0.01, 0.035, 0.03, 0.01, 1), M.metal('#D9BE8C', 0.3), 0, y - 0.01, z + HONDO / 2)); } dentro.add(fusionar(est)); g.add(dentro); }
+  else { const ch = pieza(cajaR(col * paso * esc + 0.16, 0.07, fil * paso * esc + 0.16, 0.03), M.metal('#E7BE74', 0.35), 0, 0.035, 0); ch.castShadow = ch.receiveShadow = true; g.add(dentro, ch); }
+  dentro.scale.setScalar(esc);
+  g.userData.mueve = (id, y, giro) => { const m = mallas[id]; if (!m) return; const k = m.l.length - 1, q = pon(m.l[k], y / esc, giro); m.ims.forEach(im => { im.setMatrixAt(k, q); im.instanceMatrix.needsUpdate = true; }); };
+  g.userData.suelta = () => Object.values(mallas).forEach(m => m.ims.forEach(im => im.dispose()));
+  return g;
+}
+
 /** Acomoda n piezas iguales en una charola, sin repetir trabajo para el celular */
 export function arreglo(id, forma, n, op) {
   const m = crearPostre(id, forma, op); if (n === 1) return m;

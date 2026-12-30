@@ -1,6 +1,6 @@
 // Cotización de eventos: calcula una mesa de postres por invitados o pide un pastel a la medida.
 import { PRODUCTOS, LISTONES, dinero } from './productos.js';
-import { totalDe } from './cotiza.js';
+import { totalDe, conMezcla } from './cotiza.js';
 import { OCASIONES } from './config.js';
 
 const vivos = Object.values(PRODUCTOS).filter(p => p.activo), PASTELES = vivos.filter(p => p.entero && !p.entero.fijo && p.cat === 'pasteles').map(p => p.id), MESA = vivos.filter(p => p.pza && !p.entero).map(p => p.id);
@@ -8,7 +8,7 @@ const ev = { tipo: 'mesa', ocasion: '', n: 50, pastel: PASTELES[0] || '', mesa: 
 const base = (id, modo, n, mas = {}) => ({ id, modo, n, pisos: 1, cant: 1, decos: new Set(), texto: 'Felicidades', liston: LISTONES.find(l => l.activo).id, nombre: '', tarjeta: '', ...mas });
 function arma() {
   if (ev.tipo === 'medida') return [base('pastel-red-velvet', 'entero', ev.n, { pisos: ev.n >= 40 ? 2 : 1, medida: { sabor: ev.sabor.trim(), idea: ev.idea.trim(), presupuesto: ev.presupuesto.trim() } })];
-  const l = []; if (ev.pastel) l.push(base(ev.pastel, 'entero', Math.max(ev.n, PRODUCTOS[ev.pastel].entero.min), { pisos: ev.n >= 50 ? 2 : 1 })); const k = ev.mesa.size; for (const id of ev.mesa) l.push(base(id, 'pieza', Math.ceil(ev.n * ev.por / k))); return l;
+  const l = []; if (ev.pastel) l.push(base(ev.pastel, 'entero', Math.max(ev.n, PRODUCTOS[ev.pastel].entero.min), { pisos: ev.n >= 50 ? 2 : 1 })); const k = ev.mesa.size; for (const id of ev.mesa) l.push(conMezcla(base(id, 'pieza', Math.max(PRODUCTOS[id].pza.min || 1, Math.ceil(ev.n * ev.por / k))))); return l;
 }
 export function abrirEventos(hoja, esc, alAgregar) {
   const chip = (g, v, t, on) => `<button class="op" type="button" data-e="${g}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
